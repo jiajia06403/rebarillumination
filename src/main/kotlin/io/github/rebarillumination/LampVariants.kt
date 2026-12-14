@@ -11,6 +11,7 @@ import io.papermc.paper.datacomponent.DataComponentTypes
 import io.papermc.paper.persistence.PersistentDataContainerView
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextColor
+import org.bukkit.Material
 import org.bukkit.NamespacedKey
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
@@ -56,6 +57,7 @@ object LampVariants {
                 it.set(LampKeys.LAMP_CORE, PersistentDataType.STRING, LampCore.CRAFT_DEFAULT.name)
             }
             .set(DataComponentTypes.ITEM_MODEL, templateColor().stainedGlassMaterial.key)
+            .setModelTags(templateColor(), LampCore.CRAFT_DEFAULT)
             .name(Component.translatable(genericNameKey(shape)))
             .clearLore()
             .lore(Component.translatable(LORE_KEY))
@@ -132,6 +134,7 @@ object LampVariants {
                 it.set(LampKeys.LAMP_CORE, PersistentDataType.STRING, core.name)
             }
             .set(DataComponentTypes.ITEM_MODEL, color.stainedGlassMaterial.key)
+            .setModelTags(color, core)
             .name(displayName(shape, color, core))
             .clearLore()
             .lore(loreOf(core))
@@ -149,6 +152,45 @@ object LampVariants {
         val base = Component.translatable(itemNameKey(shape, color))
         return if (core.isEmpty) base.append(Component.translatable(SHELL_SUFFIX_KEY)) else base
     }
+
+    /**
+     * 构造指南页导航按钮用的图标 stack（并非 Rebar 物品，仅作展示）。
+     *
+     * 两种环境都能辨认：
+     *  - 无资源包：直接显示 [fallback] 这个原版物品图标；各形状传入不同材质，
+     *    保证没有资源包的玩家也能区分各个形状页；
+     *  - 有资源包：写入与灯具一致的 custom_model_data 标记（strings[0] = 形状 key，
+     *    strings[1] = 有灯芯），资源包按这些标记把该原版物品覆盖成对应形状的灯具模型。
+     */
+    fun guideIcon(shape: LampShape, fallback: Material): ItemStack =
+        ItemStackBuilder.of(fallback)
+            .set(DataComponentTypes.ITEM_MODEL, fallback.key)
+            .editCustomModelData { cmd ->
+                cmd.strings.add(mergedKey(shape).toString())
+                cmd.strings.add(CORE_TAG_PRESENT)
+            }
+            .build()
+
+    /**
+     * 写入资源包用的 custom_model_data 标记（strings[0] 是 Rebar 写入的物品 key，必须保留）：
+     *  - strings[1]：灯芯有无（`lamp_core=present` / `lamp_core=empty`），供资源包在 index 1 上
+     *    select 切换「有灯芯 / 空壳」两种图标，不关心灯芯种类；
+     *  - strings[2]：仅彩虹灯写 `lamp_color=rainbow`。彩虹灯与白灯共用同一个 ITEM_MODEL
+     *    （白色染色玻璃），物品 key 又按形状合并，只能靠这个额外标记区分两者的图标。
+     *
+     * 这里整体替换尾部标记而非追加，保证从模板克隆出来的 stack 再次 [variantize] 时不会累积。
+     */
+    private fun ItemStackBuilder.setModelTags(color: LampColor, core: LampCore): ItemStackBuilder =
+        editCustomModelData { cmd ->
+            val tags = mutableListOf(if (core.isEmpty) CORE_TAG_EMPTY else CORE_TAG_PRESENT)
+            if (color == LampColor.RAINBOW) tags.add(COLOR_TAG_RAINBOW)
+            if (cmd.strings.size <= 1) {
+                cmd.strings.addAll(tags)
+            } else {
+                cmd.strings.subList(1, cmd.strings.size).clear()
+                cmd.strings.addAll(tags)
+            }
+        }
 
     /**
      * lore 组成：通用说明 + 灯芯行 + 一条随状态变化的操作提示。
@@ -185,6 +227,13 @@ object LampVariants {
 
     private const val LORE_KEY = "rebarillumination.item.lamp_generic.lore"
     private const val CORE_PREFIX_KEY = "rebarillumination.item.lamp_generic.core_prefix"
+
+    /** custom_model_data strings[1] 的取值：有灯芯 / 无灯芯（须与资源包生成脚本一致）。 */
+    private const val CORE_TAG_PRESENT = "lamp_core=present"
+    private const val CORE_TAG_EMPTY = "lamp_core=empty"
+
+    /** custom_model_data strings[2]：彩虹灯的额外颜色标记（与白灯共用白色染色玻璃）。 */
+    private const val COLOR_TAG_RAINBOW = "lamp_color=rainbow"
 
     /** 无芯灯的操作提示：如何装芯。 */
     private const val CORE_EMPTY_HINT_KEY = "rebarillumination.item.lamp_generic.core_empty_hint"

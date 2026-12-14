@@ -6,6 +6,7 @@ import io.github.pylonmc.rebar.registry.RebarRegistry
 import io.github.rebarillumination.guide.LampVariantButton
 import io.github.rebarillumination.util.LampColor
 import org.bukkit.Material
+import org.bukkit.inventory.ItemStack
 
 object RebarIlluminationGuide {
 
@@ -16,6 +17,20 @@ object RebarIlluminationGuide {
     /** 形状 -> 其所在的指南页（页 key 由 [LampKeys.guidePageKey] 统一生成）。 */
     private val shapePages: Map<LampShape, SimpleStaticGuidePage> =
         LampShape.entries.associateWith { SimpleStaticGuidePage(LampKeys.guidePageKey(it)) }
+
+    /**
+     * 各形状指南页按钮的无资源包回退图标。
+     *
+     * 装了资源包时这些按钮会显示为对应形状的灯具模型；没装资源包时回退到这里的原版物品图标。
+     * 五种形状必须使用互不相同的材质（此前柱灯与条灯共用 END_ROD，没装资源包的玩家无法区分）。
+     */
+    private fun shapeFallbackIcon(shape: LampShape): Material = when (shape) {
+        LampShape.LAMP -> Material.SEA_LANTERN
+        LampShape.PILLAR -> Material.END_ROD
+        LampShape.BAR -> Material.BLAZE_ROD
+        LampShape.SPHERE -> Material.LANTERN
+        LampShape.PATCH -> Material.TORCH
+    }
 
     fun initialize() {
         // 先普通色、再彩虹、最后无色（无色灯没有荧石粉，单独成组排最后）。
@@ -37,13 +52,22 @@ object RebarIlluminationGuide {
             }
         }
 
-        illuminationRoot.addPage(Material.GLOWSTONE_DUST, illumarPage)
-        illuminationRoot.addPage(Material.SEA_LANTERN, shapePages.getValue(LampShape.LAMP))
-        illuminationRoot.addPage(Material.END_ROD, shapePages.getValue(LampShape.PILLAR))
-        illuminationRoot.addPage(Material.END_ROD, shapePages.getValue(LampShape.BAR))
-        illuminationRoot.addPage(Material.LANTERN, shapePages.getValue(LampShape.SPHERE))
-        illuminationRoot.addPage(Material.TORCH, shapePages.getValue(LampShape.PATCH))
+        // 指南导航图标统一改用本插件物品：荧石粉页用白色荧石粉实物，
+        // 形状页用对应形状的灯具（无资源包时回退到 shapeFallbackIcon 的原版图标）。
+        val illumarIcon = RebarRegistry.ITEMS[LampKeys.illumarKey(LampColor.WHITE)]
+            ?.createNewItemStack() ?: ItemStack.of(Material.GLOWSTONE_DUST)
+        illuminationRoot.addPage(illumarIcon, illumarPage)
+        LampShape.entries.forEach { shape ->
+            illuminationRoot.addPage(
+                LampVariants.guideIcon(shape, shapeFallbackIcon(shape)),
+                shapePages.getValue(shape)
+            )
+        }
 
-        RebarGuide.rootPage.addPage(Material.GLOWSTONE, illuminationRoot)
+        // 插件在指南根页的入口也使用方块灯图标（无资源包时回退到荧石）。
+        RebarGuide.rootPage.addPage(
+            LampVariants.guideIcon(LampShape.LAMP, Material.GLOWSTONE),
+            illuminationRoot
+        )
     }
 }
