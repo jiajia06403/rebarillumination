@@ -30,8 +30,6 @@ enum class LampCore(
     val litMaterial: Material?,
     /** 关灯时灯芯显示的方块；[EMPTY] 为 null。 */
     val unlitMaterial: Material?,
-    /** 语言文件里的中文名，仅用于启动日志 / 内部调试；lore 走 [translationKey] 跟随客户端语言。 */
-    val chineseName: String,
     /** true 表示明暗由方块状态 `lit` 表达（同一材质），而不是换材质。 */
     private val stateful: Boolean = false
 ) {
@@ -41,83 +39,92 @@ enum class LampCore(
      * 没有方块材质（灯芯展示实体因此隐藏），也不是任何配方的原料；
      * 装芯 = 换芯配方 / 手持灯芯方块右键，取芯 = 把灯单独放进合成格。
      */
-    EMPTY(null, null, "无灯芯"),
+    EMPTY(null, null),
 
     // ---- 用户指定的 9 项 ----
 
     /** 海晶灯（默认灯芯，与旧版本行为一致）。 */
-    SEA_LANTERN(Material.SEA_LANTERN, Material.NETHERITE_BLOCK, "海晶灯"),
+    SEA_LANTERN(Material.SEA_LANTERN, Material.NETHERITE_BLOCK),
 
     /** 萤石；熄灭态取同色系哑光方块陶瓦。 */
-    GLOWSTONE(Material.GLOWSTONE, Material.TERRACOTTA, "萤石"),
+    GLOWSTONE(Material.GLOWSTONE, Material.TERRACOTTA),
 
     /** 南瓜灯；熄灭态即原版雕刻南瓜（同一模型，去掉火光）。 */
-    JACK_O_LANTERN(Material.JACK_O_LANTERN, Material.CARVED_PUMPKIN, "南瓜灯"),
+    JACK_O_LANTERN(Material.JACK_O_LANTERN, Material.CARVED_PUMPKIN),
 
     /** 赭黄蛙鸣灯；熄灭态取同色系蜂巢块。 */
-    OCHRE_FROGLIGHT(Material.OCHRE_FROGLIGHT, Material.HONEYCOMB_BLOCK, "赭黄蛙鸣灯"),
+    OCHRE_FROGLIGHT(Material.OCHRE_FROGLIGHT, Material.HONEYCOMB_BLOCK),
 
     /** 珠光蛙鸣灯；熄灭态取同色系方解石。 */
-    PEARLESCENT_FROGLIGHT(Material.PEARLESCENT_FROGLIGHT, Material.CALCITE, "珠光蛙鸣灯"),
+    PEARLESCENT_FROGLIGHT(Material.PEARLESCENT_FROGLIGHT, Material.CALCITE),
 
     /** 青翠蛙鸣灯；熄灭态取同色系苔藓块。 */
-    VERDANT_FROGLIGHT(Material.VERDANT_FROGLIGHT, Material.MOSS_BLOCK, "青翠蛙鸣灯"),
+    VERDANT_FROGLIGHT(Material.VERDANT_FROGLIGHT, Material.MOSS_BLOCK),
 
     /** 红石块；熄灭态取暗红哑光的下界疣块。 */
-    REDSTONE_BLOCK(Material.REDSTONE_BLOCK, Material.NETHER_WART_BLOCK, "红石块"),
+    REDSTONE_BLOCK(Material.REDSTONE_BLOCK, Material.NETHER_WART_BLOCK),
 
     /** 青金石块；熄灭态取同色系哑光方块蓝色陶瓦。 */
-    LAPIS_BLOCK(Material.LAPIS_BLOCK, Material.BLUE_TERRACOTTA, "青金石块"),
+    LAPIS_BLOCK(Material.LAPIS_BLOCK, Material.BLUE_TERRACOTTA),
 
     /** 绿宝石块；熄灭态取同色系哑光方块绿色陶瓦。 */
-    EMERALD_BLOCK(Material.EMERALD_BLOCK, Material.GREEN_TERRACOTTA, "绿宝石块"),
+    EMERALD_BLOCK(Material.EMERALD_BLOCK, Material.GREEN_TERRACOTTA),
 
     // ---- 用户批准的候选（铜灯展开为 8 种锈蚀态）----
 
     /** 菌光体；熄灭态用棕色蘑菇方块（同为棕黄颗粒质感）。 */
-    SHROOMLIGHT(Material.SHROOMLIGHT, Material.BROWN_MUSHROOM_BLOCK, "菌光体"),
+    SHROOMLIGHT(Material.SHROOMLIGHT, Material.BROWN_MUSHROOM_BLOCK),
 
     /** 铜灯（未锈蚀）。 */
-    COPPER_BULB(Material.COPPER_BULB, Material.COPPER_BULB, "铜灯", stateful = true),
+    COPPER_BULB(Material.COPPER_BULB, Material.COPPER_BULB, stateful = true),
     /** 斑驳的铜灯。 */
-    EXPOSED_COPPER_BULB(Material.EXPOSED_COPPER_BULB, Material.EXPOSED_COPPER_BULB, "斑驳的铜灯", stateful = true),
+    EXPOSED_COPPER_BULB(Material.EXPOSED_COPPER_BULB, Material.EXPOSED_COPPER_BULB, stateful = true),
     /** 风化的铜灯。 */
-    WEATHERED_COPPER_BULB(Material.WEATHERED_COPPER_BULB, Material.WEATHERED_COPPER_BULB, "风化的铜灯", stateful = true),
+    WEATHERED_COPPER_BULB(Material.WEATHERED_COPPER_BULB, Material.WEATHERED_COPPER_BULB, stateful = true),
     /** 氧化的铜灯。 */
-    OXIDIZED_COPPER_BULB(Material.OXIDIZED_COPPER_BULB, Material.OXIDIZED_COPPER_BULB, "氧化的铜灯", stateful = true),
+    OXIDIZED_COPPER_BULB(Material.OXIDIZED_COPPER_BULB, Material.OXIDIZED_COPPER_BULB, stateful = true),
     /** 打蜡的铜灯。 */
-    WAXED_COPPER_BULB(Material.WAXED_COPPER_BULB, Material.WAXED_COPPER_BULB, "打蜡的铜灯", stateful = true),
+    WAXED_COPPER_BULB(Material.WAXED_COPPER_BULB, Material.WAXED_COPPER_BULB, stateful = true),
     /** 打蜡的斑驳铜灯。 */
     WAXED_EXPOSED_COPPER_BULB(
-        Material.WAXED_EXPOSED_COPPER_BULB, Material.WAXED_EXPOSED_COPPER_BULB, "打蜡的斑驳铜灯", stateful = true
+        Material.WAXED_EXPOSED_COPPER_BULB, Material.WAXED_EXPOSED_COPPER_BULB, stateful = true
     ),
     /** 打蜡的风化铜灯。 */
     WAXED_WEATHERED_COPPER_BULB(
-        Material.WAXED_WEATHERED_COPPER_BULB, Material.WAXED_WEATHERED_COPPER_BULB, "打蜡的风化铜灯", stateful = true
+        Material.WAXED_WEATHERED_COPPER_BULB, Material.WAXED_WEATHERED_COPPER_BULB, stateful = true
     ),
     /** 打蜡的氧化铜灯。 */
     WAXED_OXIDIZED_COPPER_BULB(
-        Material.WAXED_OXIDIZED_COPPER_BULB, Material.WAXED_OXIDIZED_COPPER_BULB, "打蜡的氧化铜灯", stateful = true
+        Material.WAXED_OXIDIZED_COPPER_BULB, Material.WAXED_OXIDIZED_COPPER_BULB, stateful = true
     ),
 
     /** 红石灯（点亮态）；熄灭态是同方块的 `lit=false`。 */
-    REDSTONE_LAMP(Material.REDSTONE_LAMP, Material.REDSTONE_LAMP, "红石灯", stateful = true),
+    REDSTONE_LAMP(Material.REDSTONE_LAMP, Material.REDSTONE_LAMP, stateful = true),
 
     /** 哭泣的黑曜石；熄灭态用普通黑曜石。 */
-    CRYING_OBSIDIAN(Material.CRYING_OBSIDIAN, Material.OBSIDIAN, "哭泣的黑曜石"),
+    CRYING_OBSIDIAN(Material.CRYING_OBSIDIAN, Material.OBSIDIAN),
 
     /** 岩浆块；熄灭态用下界岩。 */
-    MAGMA_BLOCK(Material.MAGMA_BLOCK, Material.NETHERRACK, "岩浆块"),
+    MAGMA_BLOCK(Material.MAGMA_BLOCK, Material.NETHERRACK),
 
     /** 紫水晶块；熄灭态用遮光玻璃。 */
-    AMETHYST_BLOCK(Material.AMETHYST_BLOCK, Material.TINTED_GLASS, "紫水晶块"),
+    AMETHYST_BLOCK(Material.AMETHYST_BLOCK, Material.TINTED_GLASS),
 
     /** 幽匿块；熄灭态用煤炭块。 */
-    SCULK(Material.SCULK, Material.COAL_BLOCK, "幽匿块");
+    SCULK(Material.SCULK, Material.COAL_BLOCK);
 
     /** 灯芯方块的翻译键（如 `block.minecraft.sea_lantern`），lore 中按玩家语言渲染；[EMPTY] 用自定义键。 */
     val translationKey: String
         get() = litMaterial?.translationKey() ?: EMPTY_TRANSLATION_KEY
+
+    /**
+     * WAILA 里显示的灯芯名键。
+     *
+     * WAILA 那行没有「灯芯：」前缀，空芯时沿用 lore 的「无」会看不出在说什么，
+     * 故单独回退到「无灯芯」；有芯时与 [translationKey] 相同。
+     */
+    val wailaTranslationKey: String
+        get() = if (isEmpty) EMPTY_WAILA_TRANSLATION_KEY else translationKey
 
     /** 是否是无灯芯（无方块材质、无换芯原料、无展示方块）。 */
     val isEmpty: Boolean
@@ -149,6 +156,9 @@ enum class LampCore(
 
         /** [EMPTY] 的翻译键（对应 `lang/<locale>.yml` 的 `core.empty`）。 */
         private const val EMPTY_TRANSLATION_KEY = "rebarillumination.core.empty"
+
+        /** [EMPTY] 在 WAILA 里的翻译键（`core.empty_waila`，无前缀时说得完整些）。 */
+        private const val EMPTY_WAILA_TRANSLATION_KEY = "rebarillumination.core.empty_waila"
 
         /** 按枚举名查找（忽略大小写），找不到返回 null（不打印告警）。 */
         fun fromNameOrNull(name: String): LampCore? =

@@ -4,6 +4,7 @@ import io.github.pylonmc.rebar.item.RebarItemSchema
 import io.github.rebarillumination.util.LampColor
 import io.github.rebarillumination.util.LampCore
 import org.bukkit.Keyed
+import org.bukkit.NamespacedKey
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -35,13 +36,17 @@ object LampRecipeListener : Listener {
     /** Rebar 为每条配方自动注册的 dummy 配方前缀。 */
     private const val DUMMY_PREFIX = "internal_dummy_"
 
+    /** 改色 / 洗白配方前缀（`recolor_<形状>_<颜色>` / `wash_<形状>`）。 */
+    private const val RECOLOR_PREFIX = "recolor_"
+    private const val WASH_PREFIX = "wash_"
+
     /** 换灯芯配方前缀（`recore_<形状>_<灯芯>`）。 */
     private const val RECORE_PREFIX = "recore_"
 
     /** 取回灯芯配方前缀（`uncore_<形状>`）。 */
     private const val UNCORE_PREFIX = "uncore_"
 
-    private val mergedKeyToShape: Map<org.bukkit.NamespacedKey, LampShape> by lazy {
+    private val mergedKeyToShape: Map<NamespacedKey, LampShape> by lazy {
         LampShape.entries.associateBy { LampVariants.mergedKey(it) }
     }
 
@@ -63,15 +68,15 @@ object LampRecipeListener : Listener {
 
         // 同属性等于「无变化」时把结果置空，避免玩家白白消耗原料（改色前的实现靠「排除同色原料」达到同样效果）。
         val newResult: ItemStack? = when {
-            rawKey.key.startsWith("recolor_") -> {
+            rawKey.key.startsWith(RECOLOR_PREFIX) -> {
                 val target = parseColor(rawKey.key) ?: return
                 if (target == color) null else LampVariants.variantStack(shape, target, core)
             }
-            rawKey.key.startsWith("wash_") -> {
+            rawKey.key.startsWith(WASH_PREFIX) -> {
                 if (color == LampColor.COLORLESS) null
                 else LampVariants.variantStack(shape, LampColor.COLORLESS, core)
             }
-            rawKey.key.startsWith("recore_") -> {
+            rawKey.key.startsWith(RECORE_PREFIX) -> {
                 val target = parseCore(rawKey.key) ?: return
                 if (target == core) null else LampVariants.variantStack(shape, color, target)
             }
@@ -128,10 +133,10 @@ object LampRecipeListener : Listener {
      * 原版先匹配到 dummy，再由 Rebar 校正；`PrepareItemCraftEvent.recipe` 多数情况下是 dummy。
      * 去掉前缀后才是我们注册的 `recolor_*` / `wash_*` / `recore_*` / `uncore_*`。
      */
-    private fun normalizeKey(keyed: Keyed?): org.bukkit.NamespacedKey? {
+    private fun normalizeKey(keyed: Keyed?): NamespacedKey? {
         val key = keyed?.key ?: return null
         val raw = key.key.removePrefix(DUMMY_PREFIX)
-        return if (raw == key.key) key else org.bukkit.NamespacedKey(key.namespace, raw)
+        return if (raw == key.key) key else NamespacedKey(key.namespace, raw)
     }
 
     private fun shapeOf(stack: ItemStack): LampShape? =

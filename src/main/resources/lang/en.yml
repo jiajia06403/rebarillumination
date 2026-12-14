@@ -14,6 +14,7 @@ item:
     core_prefix: "<arrow> Core: "
     core_empty_hint: "<arrow> <insn>Right click with a core block</insn> to install a core"
     core_remove_hint: "<arrow> <insn>Craft the lamp alone</insn> to take the core back"
+    shell_suffix: " Shell"
 
   # After merging, each shape has a single item key; this is its generic name
   # (Rebar requires the name key to be item.<key>.name). The guide, drops and
@@ -258,8 +259,9 @@ message:
     core_empty: "<red>This lamp has no core yet"
 
 core:
-  # Display name of the empty-core state (shared by the "Core: ..." lore line and WAILA).
+  # Display name of the empty-core state: short for lore ("Core: None"), descriptive for WAILA.
   empty: "None"
+  empty_waila: "No core"
 
 guide:
   page:

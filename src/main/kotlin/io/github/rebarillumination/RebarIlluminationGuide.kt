@@ -18,7 +18,9 @@ object RebarIlluminationGuide {
         LampShape.entries.associateWith { SimpleStaticGuidePage(LampKeys.guidePageKey(it)) }
 
     fun initialize() {
-        val standardColors = LampColor.entries.filter { it != LampColor.RAINBOW && it != LampColor.COLORLESS }
+        // 先普通色、再彩虹、最后无色（无色灯没有荧石粉，单独成组排最后）。
+        // 「普通色」用 hasIllumar 筛（无色是唯一没有荧石粉的颜色），不手写排除项。
+        val standardColors = LampColor.entries.filter { it.hasIllumar && it != LampColor.RAINBOW }
         val colorGroups = listOf(standardColors, listOf(LampColor.RAINBOW), listOf(LampColor.COLORLESS))
 
         colorGroups.forEach { colors ->

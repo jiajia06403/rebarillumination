@@ -111,11 +111,11 @@ abstract class AbstractLampBlock(
     /**
      * 是否是无颜色后缀的合并方块 key。
      *
-     * 老存档中的球形灯 key 仍带颜色后缀（如 `sphere_lamp_red`），必须继续按 key 解析颜色，
-     * 不能走新 PDC 逻辑，否则老灯回载后全部变白。
+     * 老存档中的灯具 key 仍带颜色后缀（如 `sphere_lamp_red`，只注册不再新建），
+     * 必须继续按 key 解析颜色、不走新 PDC 逻辑，否则老灯回载后全部变白。
      */
     private val isMergedKey: Boolean
-        get() = LampVariants.isMerged(shape) && key.key == LampVariants.mergedKey(shape).key
+        get() = key.key == LampVariants.mergedKey(shape).key
 
     init {
         if (isMergedKey) {
@@ -152,12 +152,10 @@ abstract class AbstractLampBlock(
 
     /** 从持久化数据恢复公共状态；子类通过 [readPersistentData] 补充自身字段。 */
     protected fun readState(pdc: PersistentDataContainer) {
-        // 合并方块 load 时 context.item 为空、init 里先用默认色，这里用持久化的颜色覆盖。
-        // 老方块 key 带颜色后缀、init 已按 key 解析，PDC 中无 LAMP_COLOR，不受影响。
-        if (LampVariants.isMerged(shape)) {
-            LampVariants.colorFromPdc(pdc)?.let { applyColor(it) }
-            LampVariants.coreFromPdc(pdc)?.let { lampCore = it }
-        }
+        // load 时 context.item 为空、init 里先用模板色，这里用持久化的颜色覆盖。
+        // 老方块 key 带颜色后缀、init 已按 key 解析，PDC 中无 LAMP_COLOR，不会被覆盖。
+        LampVariants.colorFromPdc(pdc)?.let { applyColor(it) }
+        LampVariants.coreFromPdc(pdc)?.let { lampCore = it }
         isLit = pdc.get(LampKeys.IS_LIT, PersistentDataType.BOOLEAN) ?: true
         facing = pdc.get(LampKeys.FACING, PersistentDataType.STRING)?.let { BlockFace.valueOf(it) } ?: BlockFace.UP
         readPersistentData(pdc)
@@ -171,11 +169,9 @@ abstract class AbstractLampBlock(
     protected open fun readPersistentData(pdc: PersistentDataContainer) {}
 
     override fun write(pdc: PersistentDataContainer) {
-        // 合并方块颜色不在 key 里，必须落盘，否则回载后丢失。
-        if (LampVariants.isMerged(shape)) {
-            pdc.set(LampKeys.LAMP_COLOR, PersistentDataType.STRING, lampColor.name)
-            pdc.set(LampKeys.LAMP_CORE, PersistentDataType.STRING, lampCore.name)
-        }
+        // 颜色 / 灯芯不在 key 里，必须落盘，否则回载后丢失。
+        pdc.set(LampKeys.LAMP_COLOR, PersistentDataType.STRING, lampColor.name)
+        pdc.set(LampKeys.LAMP_CORE, PersistentDataType.STRING, lampCore.name)
         pdc.set(LampKeys.IS_LIT, PersistentDataType.BOOLEAN, isLit)
         pdc.set(LampKeys.FACING, PersistentDataType.STRING, facing.name)
         writePersistentData(pdc)
@@ -467,10 +463,8 @@ abstract class AbstractLampBlock(
     }
 
     override fun getDropItem(context: BlockBreakContext): ItemStack? {
-        // 合并方块 defaultItem 是白色模板，必须按当前颜色 / 灯芯现场重建，否则破坏后统一掉白色默认灯芯。
-        if (LampVariants.isMerged(shape)) {
-            LampVariants.variantStack(shape, lampColor, lampCore)?.let { return it }
-        }
+        // defaultItem 是白色模板，必须按当前颜色 / 灯芯现场重建，否则破坏后统一掉白色默认灯芯。
+        LampVariants.variantStack(shape, lampColor, lampCore)?.let { return it }
         defaultItem?.let { return it.createNewItemStack() }
         // 正常情况不会走到这里：只有物品注册失败（如被其他插件按 key 覆盖）才会没有默认物品。
         RebarIlluminationAddon.instance.logger.warning(
@@ -480,11 +474,8 @@ abstract class AbstractLampBlock(
     }
 
     override fun getPickItem(player: Player): ItemStack? {
-        // 创造/中键拾取同样要带颜色与灯芯，避免拿到不变的白色模板。
-        if (LampVariants.isMerged(shape)) {
-            LampVariants.variantStack(shape, lampColor, lampCore)?.let { return it }
-        }
-        return super.getPickItem(player)
+        // 创造 / 中键拾取同样要带颜色与灯芯，避免拿到不变的白色模板。
+        return LampVariants.variantStack(shape, lampColor, lampCore) ?: super.getPickItem(player)
     }
 
     override fun tick() {
@@ -495,7 +486,8 @@ abstract class AbstractLampBlock(
 
     // ---- WAILA ----
     override fun getWaila(player: Player): WailaDisplay? {
-        val display = WailaDisplay.of(this, player)
+        // 标题用「每色名称」（无芯带「外壳」后缀），与物品名 / lore 同一套叫法。
+        val display = WailaDisplay.of(this, player, LampVariants.displayName(shape, lampColor, lampCore))
         val status = when {
             isFaulty -> Component.translatable("rebarillumination.message.lamp.faulty_mode")
             isLit -> Component.translatable("rebarillumination.message.lamp.state_on")
@@ -503,7 +495,7 @@ abstract class AbstractLampBlock(
         }
         display.add(status)
         // 灯芯行：只显示原版方块名，不加前缀（lore 里的「灯芯：」不影响 WAILA）。
-        display.add(Component.translatable(lampCore.translationKey))
+        display.add(Component.translatable(lampCore.wailaTranslationKey))
         return display
     }
 

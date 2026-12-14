@@ -21,8 +21,8 @@ import org.bukkit.inventory.recipe.CraftingBookCategory
 
 object RebarIlluminationRecipes {
 
-    /** 改色目标色 = 除无色外的全部颜色（16 标准色 + 彩虹），同时决定所需荧石粉的颜色。 */
-    private val RECOLOR_TARGETS = LampColor.entries.filter { it != LampColor.COLORLESS }
+    /** 改色目标色 = 所有有荧石粉的颜色（无色灯没有荧石粉，不能作为改色目标）。 */
+    private val RECOLOR_TARGETS = LampColor.entries.filter { it.hasIllumar }
 
     /** 已注册的灯形状配方条数，仅用于启动日志自检（应为 Σ 形状图案数 × 颜色数 = 108）。 */
     private var registeredShapeRecipes = 0
@@ -197,8 +197,8 @@ object RebarIlluminationRecipes {
      * 改色配方：任意颜色的同形状灯 + 目标色的荧石粉 → 目标色的该形状灯。
      *
      * 参照原版羊毛染色（`data/minecraft/recipe/dye_<color>_wool.json`）：
-     * 每种目标色一条无序配方，原料是"除目标色以外的其余 17 种"灯，
-     * 因此同色不会被重复染色。
+     * 每种目标色一条无序配方，原料是「目标色的荧石粉 + 任意颜色 / 灯芯的同类灯」，
+     * 同色的那一种由 [LampRecipeListener] 把结果置空，避免重复染色。
      */
     private fun registerRecolorRecipes() {
         LampShape.entries.forEach { shape ->

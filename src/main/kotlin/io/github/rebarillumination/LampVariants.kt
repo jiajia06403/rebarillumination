@@ -1,6 +1,7 @@
 package io.github.rebarillumination
 
 import io.github.pylonmc.rebar.item.ItemTypeWrapper
+import io.github.pylonmc.rebar.item.RebarItemSchema
 import io.github.pylonmc.rebar.item.builder.ItemStackBuilder
 import io.github.pylonmc.rebar.recipe.ingredient.ItemChoice
 import io.github.pylonmc.rebar.registry.RebarRegistry
@@ -9,6 +10,8 @@ import io.github.rebarillumination.util.LampCore
 import io.papermc.paper.datacomponent.DataComponentTypes
 import io.papermc.paper.persistence.PersistentDataContainerView
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.TextColor
+import org.bukkit.NamespacedKey
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
 
@@ -26,9 +29,6 @@ import org.bukkit.persistence.PersistentDataType
  *  - 旧版本按颜色分 key 的物品/方块仍保留注册（[LampMigration]），读取时迁移到本格式。
  */
 object LampVariants {
-
-    /** 所有形状均已合并为单物品；保留函数是为了让调用处语义清晰。 */
-    fun isMerged(shape: LampShape): Boolean = true
 
     /** 合并形状的物品 / 方块 key（不带颜色后缀）。 */
     fun mergedKey(shape: LampShape) = LampKeys.mergedLampKey(shape)
@@ -66,12 +66,6 @@ object LampVariants {
      *
      * 旧 key 形如 `lamp_red`，其名称键 `item.lamp_red.name` 恰好等于 Rebar 期望的
      * `item.<key>.name`，故这里直接写真名，不会触发 Rebar 的名称校验告警。
-     */
-    /**
-     * 注册阶段构造「旧版每色一个 key」的物品模板。
-     *
-     * 旧 key 形如 `lamp_red`，其名称键 `item.lamp_red.name` 恰好等于 Rebar 期望的
-     * `item.<key>.name`，故这里直接写真名，不会触发 Rebar 的名称校验告警。
      *
      * 旧版本灯具的灯芯恒为海晶灯，故默认值取 [LampCore.DEFAULT]（而非新产物的 [LampCore.CRAFT_DEFAULT]），
      * 迁移出来的老物品保持原有外观。
@@ -98,13 +92,10 @@ object LampVariants {
         return variantize(schema.createNewItemStack(), shape, color, core)
     }
 
-    /** 兼容旧调用点：仅指定颜色，灯芯取默认。 */
-    fun coloredStack(shape: LampShape, color: LampColor): ItemStack? = variantStack(shape, color)
-
     /** 该 stack 是否为本插件的合并灯物品。 */
     fun isVariantStack(stack: ItemStack?): Boolean {
         if (stack == null) return false
-        val schema = io.github.pylonmc.rebar.item.RebarItemSchema.fromStack(stack) ?: return false
+        val schema = RebarItemSchema.fromStack(stack) ?: return false
         return schema.key in mergedKeys
     }
 
@@ -135,10 +126,23 @@ object LampVariants {
                 it.set(LampKeys.LAMP_CORE, PersistentDataType.STRING, core.name)
             }
             .set(DataComponentTypes.ITEM_MODEL, color.stainedGlassMaterial.key)
-            .name(Component.translatable(itemNameKey(shape, color)))
+            .name(displayName(shape, color, core))
             .clearLore()
             .lore(loreOf(core))
             .build()
+
+    /**
+     * 灯具显示名：「每色名称」，无芯时再追加「外壳」后缀（如「白色球形灯外壳」）。
+     *
+     * 用拼接而不是为「颜色 × 形状 × 有无灯芯」再建一套翻译键：名称本体仍由
+     * `item.<形状前缀>_<颜色>.name` 提供，后缀只多一条通用键，语言文件不会膨胀。
+     *
+     * 物品名与 WAILA 共用本函数，保证两处叫法一致。
+     */
+    fun displayName(shape: LampShape, color: LampColor, core: LampCore): Component {
+        val base = Component.translatable(itemNameKey(shape, color))
+        return if (core.isEmpty) base.append(Component.translatable(SHELL_SUFFIX_KEY)) else base
+    }
 
     /**
      * lore 组成：通用说明 + 灯芯行 + 一条随状态变化的操作提示。
@@ -147,8 +151,9 @@ object LampVariants {
      */
     private fun loreOf(core: LampCore): List<Component> = listOf(
         Component.translatable(LORE_KEY),
-        // 灯芯行：前缀 + 原版方块名（如「灯芯：海晶灯」），随玩家语言渲染；无芯时为「灯芯：无」。
-        Component.translatable(CORE_PREFIX_KEY).append(Component.translatable(core.translationKey)),
+        // 灯芯行：前缀（白色）+ 灯芯名（浅青，与前缀区分），随玩家语言渲染；无芯时为「灯芯：无」。
+        Component.translatable(CORE_PREFIX_KEY)
+            .append(Component.translatable(core.translationKey).color(CORE_NAME_COLOR)),
         Component.translatable(if (core.isEmpty) CORE_EMPTY_HINT_KEY else CORE_REMOVE_HINT_KEY)
     )
 
@@ -163,7 +168,7 @@ object LampVariants {
         "${mergedKey(shape).namespace}.item.${mergedKey(shape).key}.name"
 
     /** 所有合并物品的 key（用于快速判断 stack 是否为本插件灯）。 */
-    private val mergedKeys: Set<org.bukkit.NamespacedKey> by lazy {
+    private val mergedKeys: Set<NamespacedKey> by lazy {
         LampShape.entries.map { mergedKey(it) }.toSet()
     }
 
@@ -175,4 +180,15 @@ object LampVariants {
 
     /** 有芯灯的操作提示：如何把灯芯取回。 */
     private const val CORE_REMOVE_HINT_KEY = "rebarillumination.item.lamp_generic.core_remove_hint"
+
+    /** 无芯灯显示名后缀（「白色球形灯」+「外壳」）。 */
+    private const val SHELL_SUFFIX_KEY = "rebarillumination.item.lamp_generic.shell_suffix"
+
+    /**
+     * 灯芯名的颜色：沿用 Rebar `<attr>` 的浅青 `0xa9d9e8`。
+     *
+     * lore 前缀「灯芯：」是默认白色，灯芯名若同为白色会连成一句；浅青是 Rebar 工具提示里
+     * 表示「属性值」的既有色，既区分开也不会和黄色 `<insn>` 指令强调色混淆。
+     */
+    private val CORE_NAME_COLOR: TextColor = TextColor.color(0xa9d9e8)
 }

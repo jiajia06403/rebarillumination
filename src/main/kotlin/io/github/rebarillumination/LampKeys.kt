@@ -85,7 +85,7 @@ enum class LampShape(
         }
     }
 
-    /** 该形状在某颜色下对应的方块 / 物品注册 key。 */
+    /** 旧版「每色一个 key」的方块 / 物品注册 key（仅用于旧存档兼容与迁移，新内容统一用 [mergedLampKey]）。 */
     fun blockKey(color: LampColor): NamespacedKey =
         NamespacedKey(RebarIlluminationAddon.instance, "${blockKeyPrefix}_${color.name.lowercase()}")
 
