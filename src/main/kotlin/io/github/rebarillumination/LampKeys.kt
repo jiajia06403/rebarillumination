@@ -177,6 +177,14 @@ object LampKeys {
     /** 某形状的指南页 key（`illumination_<前缀>s`，如 `illumination_pillar_lamps`）。仅在初始化时调用。 */
     fun guidePageKey(shape: LampShape): NamespacedKey = key("illumination_${shape.blockKeyPrefix}s")
 
+    /**
+     * 灯具配方说明页 key（所有形状共用，标题里再拼形状名）。
+     *
+     * 不使用 Rebar 的 `ItemRecipesPage`：它按 `isOutput` 的 `isSimilar` 精确匹配组件，
+     * 而本插件配方的产物颜色 / 灯芯由 PDC 决定、占位结果只是白色，导致配方页展示错乱。
+     */
+    val LAMP_RECIPES_GUIDE_PAGE: NamespacedKey by lazy { key("lamp_recipes") }
+
     // ---- 配方 key ----
 
     /** 改色配方 key：每形状 × 每目标色一条。 */

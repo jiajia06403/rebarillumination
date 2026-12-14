@@ -272,6 +272,39 @@ guide:
     illumination_bar_lamps: "Bar Lamps"
     illumination_sphere_lamps: "Sphere Lamps"
     illumination_patch_lamps: "Patch Lamps"
+    lamp_recipes: "%shape% Recipes"
+  # Lamp recipe description page: ingredients/results are described in words; %s is the shape name.
+  recipe:
+    illumar: "Illumar (sets the lamp color)"
+    illumar_lore: "<arrow> Any color, including rainbow"
+    nugget: "Metal Nugget"
+    nugget_lore: "<arrow> Iron, gold or copper nugget"
+    shape_result: "%shape% Shell (any color)"
+    shape_result_lore: |-
+      <arrow> Illumar color decides the lamp color
+      <arrow> Colorless lamps: use Glowstone Dust instead
+      <arrow> The result has no core; install one later
+    any_lamp: "Any %shape%"
+    any_lamp_lore: "<arrow> Any color and core; empty shells also work"
+    any_cored_lamp: "Any cored %shape%"
+    any_cored_lamp_lore: "<arrow> Any color and any core type"
+    uncore_input_lore: "<arrow> Place it alone in the crafting grid"
+    any_colored_lamp: "Any colored %shape%"
+    any_colored_lamp_lore: "<arrow> Includes rainbow; not for colorless lamps"
+    any_core_block: "Any core block"
+    any_core_block_lore: "<arrow> Any block that can serve as a lamp core"
+    recore_result: "Same-colored %shape% with that core"
+    recore_result_lore: "<arrow> The old core is returned; nothing returned if it was a shell"
+    recolor_dust: "Illumar of any color"
+    recolor_dust_lore: "<arrow> Illumar color becomes the new lamp color; same color does nothing"
+    recolor_result: "Target-colored %shape%"
+    recolor_result_lore: "<arrow> Keeps the original core"
+    water_bucket: "Water Bucket"
+    water_bucket_lore: "<arrow> The empty bucket is returned after crafting"
+    wash_result: "Colorless %shape%"
+    wash_result_lore: "<arrow> Keeps the original core"
+    uncore_result: "Same-colored %shape% shell"
+    uncore_result_lore: "<arrow> Returns the core block; does nothing on empty shells"
 
 research:
   illumination_basic: "Illumination Basic"

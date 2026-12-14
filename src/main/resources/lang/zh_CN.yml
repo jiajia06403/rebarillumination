@@ -271,6 +271,39 @@ guide:
     illumination_bar_lamps: "条状灯"
     illumination_sphere_lamps: "球形灯"
     illumination_patch_lamps: "贴片灯"
+    lamp_recipes: "%shape%配方"
+  # 灯具配方说明页：原料 / 结果用文字描述，%s 为形状名（如「球形灯」）。
+  recipe:
+    illumar: "荧石粉（颜色决定灯色）"
+    illumar_lore: "<arrow> 任意颜色均可，含彩虹荧石粉"
+    nugget: "金属粒"
+    nugget_lore: "<arrow> 铁粒 / 金粒 / 铜粒均可"
+    shape_result: "任意颜色的%shape%外壳"
+    shape_result_lore: |-
+      <arrow> 荧石粉的颜色决定灯色
+      <arrow> 无色灯：把荧石粉换成萤石粉
+      <arrow> 成品没有灯芯，需自行装芯
+    any_lamp: "任一%shape%"
+    any_lamp_lore: "<arrow> 不限颜色与灯芯，无芯外壳也可"
+    any_cored_lamp: "任一装有灯芯的%shape%"
+    any_cored_lamp_lore: "<arrow> 不限颜色与灯芯种类"
+    uncore_input_lore: "<arrow> 单独放进合成格"
+    any_colored_lamp: "任一有色%shape%"
+    any_colored_lamp_lore: "<arrow> 含彩虹灯；无色灯不适用"
+    any_core_block: "任意灯芯方块"
+    any_core_block_lore: "<arrow> 任意可作灯芯的方块"
+    recore_result: "同色、该灯芯的%shape%"
+    recore_result_lore: "<arrow> 旧灯芯会返还；原为外壳则无返还"
+    recolor_dust: "任意颜色的荧石粉"
+    recolor_dust_lore: "<arrow> 荧石粉的颜色就是新灯色；同色不生效"
+    recolor_result: "目标颜色的%shape%"
+    recolor_result_lore: "<arrow> 保留原灯芯"
+    water_bucket: "水桶"
+    water_bucket_lore: "<arrow> 合成后返还空桶"
+    wash_result: "无色%shape%"
+    wash_result_lore: "<arrow> 保留原灯芯"
+    uncore_result: "同色%shape%外壳"
+    uncore_result_lore: "<arrow> 取回灯芯方块；无芯灯不适用"
 
 research:
   illumination_basic: "基础照明"

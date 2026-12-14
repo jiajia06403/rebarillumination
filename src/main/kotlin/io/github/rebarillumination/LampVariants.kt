@@ -99,6 +99,12 @@ object LampVariants {
         return schema.key in mergedKeys
     }
 
+    /** 按物品 stack 反查形状（非本插件合并灯物品时返回 null）。 */
+    fun shapeOf(stack: ItemStack?): LampShape? {
+        val schema = stack?.let { RebarItemSchema.fromStack(it) } ?: return null
+        return mergedKeyToShape[schema.key]
+    }
+
     /** 读取 stack 的颜色 / 灯芯；不是合并灯时返回 null。 */
     fun variantOf(stack: ItemStack?): Pair<LampColor, LampCore>? {
         if (stack == null || !isVariantStack(stack)) return null
@@ -170,6 +176,11 @@ object LampVariants {
     /** 所有合并物品的 key（用于快速判断 stack 是否为本插件灯）。 */
     private val mergedKeys: Set<NamespacedKey> by lazy {
         LampShape.entries.map { mergedKey(it) }.toSet()
+    }
+
+    /** 合并物品 key → 形状（guide 按钮反查形状用）。 */
+    private val mergedKeyToShape: Map<NamespacedKey, LampShape> by lazy {
+        LampShape.entries.associateBy { mergedKey(it) }
     }
 
     private const val LORE_KEY = "rebarillumination.item.lamp_generic.lore"

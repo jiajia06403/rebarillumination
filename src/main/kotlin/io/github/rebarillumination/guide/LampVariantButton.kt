@@ -13,6 +13,7 @@ import io.github.pylonmc.rebar.item.research.Research.Companion.canCraft
 import io.github.pylonmc.rebar.item.research.Research.Companion.canUse
 import io.github.pylonmc.rebar.item.research.Research.Companion.researchPoints
 import io.github.pylonmc.rebar.util.gui.unit.UnitFormat
+import io.github.rebarillumination.LampVariants
 import io.papermc.paper.datacomponent.DataComponentTypes
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
@@ -91,7 +92,12 @@ class LampVariantButton(private val stack: ItemStack) : AbstractBoundItem() {
     override fun handleClick(clickType: ClickType, player: Player, click: Click) {
         val canCheat = player.hasPermission("rebar.guide.cheat")
         when (clickType) {
-            ClickType.LEFT -> openPage(player, ItemRecipesPage(stack).takeIf { it.pages.isNotEmpty() })
+            // 灯具配方用自定义说明页（理由见 LampRecipesPage）；非灯具物品仍回退到 Rebar 的配方页。
+            ClickType.LEFT -> openPage(
+                player,
+                LampVariants.shapeOf(stack)?.let { LampRecipesPage(it) }
+                    ?: ItemRecipesPage(stack).takeIf { it.pages.isNotEmpty() }
+            )
 
             ClickType.RIGHT -> openPage(player, ItemUsagesPage(stack).takeIf { it.pages.isNotEmpty() })
 
