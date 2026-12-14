@@ -35,30 +35,112 @@ enum class LampShape(
      * true 表示方块本身即染色玻璃（LampBlock），无需贴片展示实体，物品也直接使用该材质；
      * false 表示方块为 STRUCTURE_VOID（不可见），需依靠 shell 展示实体并借助 ITEM_MODEL 显示外观。
      */
-    val usesDirectStainedGlass: Boolean
+    val usesDirectStainedGlass: Boolean,
+    /**
+     * 有荧石粉时的合成图案。`I` 为对应颜色的荧石粉，`N` 为任意金属粒，空格为留空。
+     * 多个图案表示该形状有多条配方（贴片灯上/下两种贴法，按 `_top` / `_center` 后缀区分）。
+     */
+    val illumarPatterns: List<List<String>>,
+    /** 无色灯的合成图案（以萤石粉 `G` 取代荧石粉）。元素个数与 [illumarPatterns] 必须一致。 */
+    val glowstonePatterns: List<List<String>>
 ) {
-    LAMP("lamp", LampBlock::class, LampItem::class, true),
-    PILLAR("pillar_lamp", PillarLampBlock::class, PillarLampItem::class, false),
-    BAR("bar_lamp", BarLampBlock::class, BarLampItem::class, false),
-    SPHERE("sphere_lamp", SphereLampBlock::class, SphereLampItem::class, false),
-    PATCH("patch_lamp", PatchLampBlock::class, PatchLampItem::class, false);
+    LAMP(
+        "lamp", LampBlock::class, LampItem::class, true,
+        illumarPatterns = listOf(listOf("NNN", "NIN", "NNN")),
+        glowstonePatterns = listOf(listOf("NNN", "NGN", "NNN"))
+    ),
+    PILLAR(
+        "pillar_lamp", PillarLampBlock::class, PillarLampItem::class, false,
+        illumarPatterns = listOf(listOf(" N ", " I ", " N ")),
+        glowstonePatterns = listOf(listOf(" N ", " G ", " N "))
+    ),
+    BAR(
+        "bar_lamp", BarLampBlock::class, BarLampItem::class, false,
+        illumarPatterns = listOf(listOf("NIN")),
+        glowstonePatterns = listOf(listOf("NGN"))
+    ),
+    SPHERE(
+        "sphere_lamp", SphereLampBlock::class, SphereLampItem::class, false,
+        illumarPatterns = listOf(listOf(" N ", "NIN", " N ")),
+        glowstonePatterns = listOf(listOf(" N ", "NGN", " N "))
+    ),
+    PATCH(
+        "patch_lamp", PatchLampBlock::class, PatchLampItem::class, false,
+        illumarPatterns = listOf(listOf("NNN", " I "), listOf(" I ", "NNN")),
+        glowstonePatterns = listOf(listOf("NNN", " G "), listOf(" G ", "NNN"))
+    );
+
+    init {
+        require(illumarPatterns.size == glowstonePatterns.size) {
+            "$blockKeyPrefix: illumarPatterns 与 glowstonePatterns 数量必须一致"
+        }
+        (illumarPatterns + glowstonePatterns).forEach { pattern ->
+            require(pattern.isNotEmpty() && pattern.size <= 3 && pattern.all { it.length in 1..3 }) {
+                "$blockKeyPrefix: 图案必须是 1–3 行、每行 1–3 列，实际为 $pattern"
+            }
+            require(pattern.map { it.length }.distinct().size == 1) {
+                "$blockKeyPrefix: 图案每行长度必须相同，实际为 $pattern"
+            }
+        }
+    }
 
     /** 该形状在某颜色下对应的方块 / 物品注册 key。 */
     fun blockKey(color: LampColor): NamespacedKey =
         NamespacedKey(RebarIlluminationAddon.instance, "${blockKeyPrefix}_${color.name.lowercase()}")
+
+    /** 该形状第 [index] 条配方的注册 key（单配方形状直接复用 [blockKey]，多配方附加 `_top` / `_center`）。 */
+    fun recipeKey(color: LampColor, index: Int): NamespacedKey =
+        if (illumarPatterns.size == 1) blockKey(color)
+        else NamespacedKey(
+            RebarIlluminationAddon.instance,
+            "${blockKeyPrefix}_${color.name.lowercase()}_${RECIPE_SUFFIXES[index]}"
+        )
+
+    companion object {
+        private val RECIPE_SUFFIXES = listOf("top", "center")
+    }
 }
 
 /**
- * 与命名相关的工具函数。目前仅封装荧石粉（illumar）物品的 key 构造，
- * 使原本散落在多处的 `"illumar_xxx"` 魔法字符串收敛到单一来源。
+ * 与命名相关的统一来源：物品 key、配方 key、以及方块持久化数据（PDC）键。
+ *
+ * PDC 键此前散落在 [AbstractLampBlock]、[BarLampBlock]、[FaultyLamp] 三处，
+ * 且部分写成 `val XXX get() = NamespacedKey(...)`，**每次读取都会新建对象**。
+ * 现全部收敛到这里，统一用 `by lazy` 只构造一次
+ * （用 lazy 而非直接初始化，避免类初始化早于 `onEnable` 时访问未赋值的 instance）。
  */
 object LampKeys {
     const val ILLUMAR_PREFIX = "illumar"
 
-    /** 某颜色荧石粉物品对应的注册 key。 */
-    fun illumarKey(color: LampColor): NamespacedKey =
-        NamespacedKey(RebarIlluminationAddon.instance, "${ILLUMAR_PREFIX}_${color.name.lowercase()}")
+    // ---- 注册 key ----
 
-    /** 仅用于配方等需要拼接后缀（如 `_top` / `_center`）的场景。 */
-    fun shapeKeyPrefix(shape: LampShape): String = shape.blockKeyPrefix
+    /** 某颜色荧石粉物品对应的注册 key。 */
+    fun illumarKey(color: LampColor): NamespacedKey = key("${ILLUMAR_PREFIX}_${color.name.lowercase()}")
+
+    /** 荧石粉物品 key 名（不含命名空间）→ 颜色，用于交互时反查颜色（O(1) 取代逐色遍历）。 */
+    val illumarColorByKeyName: Map<String, LampColor> by lazy {
+        LampColor.entries.associateBy { illumarKey(it).key }
+    }
+
+    // ---- 方块 PDC 键 ----
+
+    /** 灯是否点亮。 */
+    val IS_LIT: NamespacedKey by lazy { key("is_lit") }
+
+    /** 灯的朝向（竖直方向）。 */
+    val FACING: NamespacedKey by lazy { key("facing") }
+
+    /** 条状灯的水平朝向（仅竖直放置时使用）。 */
+    val BAR_HORIZONTAL_FACING: NamespacedKey by lazy { key("lamp_facing") }
+
+    /** 灯是否处于（手动触发的）故障模式。 */
+    val IS_FAULTY: NamespacedKey by lazy { key("is_faulty") }
+
+    /** 当前故障的结束时刻（世界 gameTime）。 */
+    val FAULTY_END_TICK: NamespacedKey by lazy { key("faulty_tick") }
+
+    /** 插件配置根节 `config.yml` 中的键。 */
+    val CONFIG_KEY: NamespacedKey by lazy { key("decoration_lamp") }
+
+    private fun key(name: String): NamespacedKey = NamespacedKey(RebarIlluminationAddon.instance, name)
 }

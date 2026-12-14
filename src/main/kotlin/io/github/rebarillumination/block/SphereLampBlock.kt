@@ -4,11 +4,9 @@ import io.github.pylonmc.rebar.block.context.BlockCreateContext
 import io.github.pylonmc.rebar.entity.display.ItemDisplayBuilder
 import io.github.pylonmc.rebar.entity.display.transform.TransformBuilder
 import io.github.rebarillumination.LampShape
-import io.github.rebarillumination.util.LampColor
 import org.bukkit.Material
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
-import org.bukkit.entity.ItemDisplay
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataContainer
 
@@ -20,7 +18,11 @@ class SphereLampBlock(
     context: BlockCreateContext
 ) : AbstractLampBlock(block, context, LampShape.SPHERE) {
 
-    override val displayOffset: Double = 0.3
+    /** 外壳球直径，即灯具沿朝向轴的厚度。 */
+    private val shellDiameter: Double = 0.501
+
+    override val shellHalfDepth: Double
+        get() = shellDiameter / 2
 
     // 还原重构前球形灯的开/关音效表现
     override val toggleSoundVolume: Float = 0.9f
@@ -39,10 +41,10 @@ class SphereLampBlock(
 
         val shellTransform = TransformBuilder()
             .lookAlong(facing)
-            .scale(0.501f)
+            .scale(shellDiameter.toFloat())
             .buildForItemDisplay()
 
-        addEntity("shell", ItemDisplayBuilder()
+        addEntity(ENTITY_SHELL, ItemDisplayBuilder()
             .itemStack(ItemStack(lampColor.stainedGlassMaterial))
             .transformation(shellTransform)
             .build(loc))
@@ -52,14 +54,9 @@ class SphereLampBlock(
             .scale(0.3f)
             .buildForItemDisplay()
 
-        addEntity("light", ItemDisplayBuilder()
+        addEntity(ENTITY_LIGHT, ItemDisplayBuilder()
             .itemStack(ItemStack(if (isLit) Material.SEA_LANTERN else Material.NETHERITE_BLOCK))
             .transformation(lightTransform)
             .build(loc))
-    }
-
-    override fun updateRainbowDisplay(color: LampColor) {
-        val shellDisplay = getHeldEntity(ItemDisplay::class.java, "shell")
-        shellDisplay?.setItemStack(ItemStack(color.stainedGlassMaterial))
     }
 }

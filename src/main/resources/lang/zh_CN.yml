@@ -1,546 +1,235 @@
 addon: "照明系统"
 
 item:
+  illumar_generic:
+    lore: |-
+      <arrow> 合成材料
+      <arrow> 也可以解除灯的故障模式
+
+  lamp_generic:
+    lore: |-
+      <arrow> 看起来容易被燧石敲坏
+      <arrow> <insn>潜行 + 右键点击</insn> 切换
+
   illumar_white:
     name: "白色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_orange:
     name: "橙色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_magenta:
     name: "品红色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_light_blue:
     name: "浅蓝色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_yellow:
     name: "黄色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_lime:
     name: "黄绿色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_pink:
     name: "粉色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_gray:
     name: "灰色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_light_gray:
     name: "浅灰色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_cyan:
     name: "青色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_purple:
     name: "紫色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_blue:
     name: "蓝色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_brown:
     name: "棕色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_green:
     name: "绿色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_red:
     name: "红色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_black:
     name: "黑色荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
   illumar_rainbow:
     name: "彩虹荧石粉"
-    lore: |-
-      <arrow> 合成材料
-      <arrow> 也可以解除灯的故障模式
 
   lamp_colorless:
     name: "无色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_white:
     name: "白色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
-  lamp_rainbow:
-    name: "彩虹灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_orange:
     name: "橙色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_magenta:
     name: "品红色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_light_blue:
     name: "浅蓝色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_yellow:
     name: "黄色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_lime:
     name: "黄绿色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_pink:
     name: "粉色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_gray:
     name: "灰色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_light_gray:
     name: "浅灰色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_cyan:
     name: "青色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_purple:
     name: "紫色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_blue:
     name: "蓝色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_brown:
     name: "棕色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_green:
     name: "绿色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_red:
     name: "红色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   lamp_black:
     name: "黑色灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
+  lamp_rainbow:
+    name: "彩虹灯"
 
   pillar_lamp_colorless:
     name: "无色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_white:
     name: "白色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_orange:
     name: "橙色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_magenta:
     name: "品红色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_light_blue:
     name: "浅蓝色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_yellow:
     name: "黄色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_lime:
     name: "黄绿色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> < <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_pink:
     name: "粉色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_gray:
     name: "灰色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_light_gray:
     name: "浅灰色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_cyan:
     name: "青色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_purple:
     name: "紫色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_blue:
     name: "蓝色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_brown:
     name: "棕色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_green:
     name: "绿色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_red:
     name: "红色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_black:
     name: "黑色柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   pillar_lamp_rainbow:
     name: "彩虹柱状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
 
   sphere_lamp_colorless:
     name: "无色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_white:
     name: "白色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_orange:
     name: "橙色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_magenta:
     name: "品红色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_light_blue:
     name: "浅蓝色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_yellow:
     name: "黄色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_lime:
     name: "黄绿色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_pink:
     name: "粉色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_gray:
     name: "灰色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_light_gray:
     name: "浅灰色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_cyan:
     name: "青色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_purple:
     name: "紫色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_blue:
     name: "蓝色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_brown:
     name: "棕色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_green:
     name: "绿色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_red:
     name: "红色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_black:
     name: "黑色球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   sphere_lamp_rainbow:
     name: "彩虹球形灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
 
   patch_lamp_colorless:
     name: "无色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_white:
     name: "白色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_orange:
     name: "橙色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_magenta:
     name: "品红色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_light_blue:
     name: "浅蓝色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_yellow:
     name: "黄色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_lime:
     name: "黄绿色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_pink:
     name: "粉色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_gray:
     name: "灰色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_light_gray:
     name: "浅灰色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_cyan:
     name: "青色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_purple:
     name: "紫色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_blue:
     name: "蓝色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_brown:
     name: "棕色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_green:
     name: "绿色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_red:
     name: "红色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_black:
     name: "黑色贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   patch_lamp_rainbow:
     name: "彩虹贴片灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
 
   bar_lamp_colorless:
     name: "无色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_white:
     name: "白色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_orange:
     name: "橙色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_magenta:
     name: "品红色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_light_blue:
     name: "浅蓝色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_yellow:
     name: "黄色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_lime:
     name: "黄绿色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_pink:
     name: "粉色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_gray:
     name: "灰色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_light_gray:
     name: "浅灰色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_cyan:
     name: "青色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_purple:
     name: "紫色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_blue:
     name: "蓝色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_brown:
     name: "棕色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_green:
     name: "绿色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_red:
     name: "红色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_black:
     name: "黑色条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
   bar_lamp_rainbow:
     name: "彩虹条状灯"
-    lore:  |-
-      <arrow> 看起来容易被燧石敲坏
-      <arrow> <insn>潜行 + 右键点击</insn> 切换
 
 message:
   lamp:

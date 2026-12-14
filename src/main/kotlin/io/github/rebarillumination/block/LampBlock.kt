@@ -21,7 +21,7 @@ class LampBlock(
 ) : AbstractLampBlock(block, context, LampShape.LAMP) {
 
     override val usesBlockTexture: Boolean = true
-    override val primaryEntityName: String = "light"
+    override val primaryEntityName: String = ENTITY_LIGHT
     override val fallbackDropMaterial: Material
         get() = if (isRainbow) Material.WHITE_STAINED_GLASS else lampColor.stainedGlassMaterial
 
@@ -40,7 +40,7 @@ class LampBlock(
 
     override fun spawnDisplayEntities() {
         // 基础方块已是彩色玻璃，仅叠加一个略小的光源展示实体（防止 z-fighting）。
-        addEntity("light", ItemDisplayBuilder()
+        addEntity(ENTITY_LIGHT, ItemDisplayBuilder()
             .itemStack(ItemStack(if (isLit) Material.SEA_LANTERN else Material.NETHERITE_BLOCK))
             .transformation(TransformBuilder().scale(0.999f).buildForItemDisplay())
             .build(getDisplayEntityLocation()))

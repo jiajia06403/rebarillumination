@@ -16,6 +16,8 @@ repositories {
     maven("https://repo.papermc.io/repository/maven-public/") {
         name = "papermc"
     }
+    // 虽然本插件不再直接依赖 InvUI，但 Rebar 自身以 api 方式传递依赖 InvUI，
+    // 缺这个仓库会直接解析失败（compileClasspath 解析不到 invui）。
     maven("https://repo.xenondevs.xyz/releases") {
         name = "InvUI"
     }
@@ -26,11 +28,9 @@ val rebarVersion = project.properties["rebar.version"] as String
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.+")
     compileOnly("io.github.pylonmc:rebar:$rebarVersion")
-    compileOnly("org.jetbrains.kotlin:kotlin-stdlib:2.3.0")
-    compileOnly("org.jetbrains.kotlin:kotlin-reflect:2.3.0")
-    compileOnly("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
-    compileOnly("xyz.xenondevs.invui:invui:2.5.1")
-    compileOnly("xyz.xenondevs.invui:invui-kotlin:2.5.1")
+    // 版本由 kotlin("jvm") 插件提供。
+    // invui / invui-kotlin 由 rebar 传递而来，无需显式声明；kotlin-reflect / coroutines 无引用，已移除。
+    compileOnly(kotlin("stdlib"))
 }
 
 idea {
@@ -65,11 +65,8 @@ bukkit {
 }
 
 tasks.runServer {
-    doFirst {
-        val pluginsDir = projectDir.resolve("plugins")
-        pluginsDir.deleteRecursively()
-    }
-
+    // 注意：run-paper 的插件目录是 `run/plugins`（每次运行会自行同步下载项），
+    // 这里不要 deleteRecursively 整个目录，否则手工放入 `run/plugins` 的调试插件会被删掉。
     downloadPlugins {
         github("pylonmc", "rebar", rebarVersion, "rebar-$rebarVersion.jar")
     }

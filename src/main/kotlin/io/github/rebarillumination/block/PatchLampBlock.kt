@@ -4,11 +4,9 @@ import io.github.pylonmc.rebar.block.context.BlockCreateContext
 import io.github.pylonmc.rebar.entity.display.ItemDisplayBuilder
 import io.github.pylonmc.rebar.entity.display.transform.TransformBuilder
 import io.github.rebarillumination.LampShape
-import io.github.rebarillumination.util.LampColor
 import org.bukkit.Material
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
-import org.bukkit.entity.ItemDisplay
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataContainer
 
@@ -20,7 +18,11 @@ class PatchLampBlock(
     context: BlockCreateContext
 ) : AbstractLampBlock(block, context, LampShape.PATCH) {
 
-    override val displayOffset: Double = 0.49
+    /** 外壳贴片厚度，即灯具沿朝向轴的厚度。 */
+    private val shellThickness: Double = 0.151
+
+    override val shellHalfDepth: Double
+        get() = shellThickness / 2
 
     // 还原重构前贴片灯的开/关音效表现
     override val toggleSoundVolume: Float = 0.8f
@@ -37,12 +39,13 @@ class PatchLampBlock(
     override fun spawnDisplayEntities() {
         val loc = getDisplayEntityLocation()
 
+        val thickness = shellThickness.toFloat()
         val shellTransform = TransformBuilder()
             .lookAlong(facing)
-            .scale(0.501f, 0.501f, 0.151f)
+            .scale(0.501f, 0.501f, thickness)
             .buildForItemDisplay()
 
-        addEntity("shell", ItemDisplayBuilder()
+        addEntity(ENTITY_SHELL, ItemDisplayBuilder()
             .itemStack(ItemStack(lampColor.stainedGlassMaterial))
             .transformation(shellTransform)
             .build(loc))
@@ -52,14 +55,9 @@ class PatchLampBlock(
             .scale(0.3f, 0.3f, 0.1f)
             .buildForItemDisplay()
 
-        addEntity("light", ItemDisplayBuilder()
+        addEntity(ENTITY_LIGHT, ItemDisplayBuilder()
             .itemStack(ItemStack(if (isLit) Material.SEA_LANTERN else Material.NETHERITE_BLOCK))
             .transformation(lightTransform)
             .build(loc))
-    }
-
-    override fun updateRainbowDisplay(color: LampColor) {
-        val shellDisplay = getHeldEntity(ItemDisplay::class.java, "shell")
-        shellDisplay?.setItemStack(ItemStack(color.stainedGlassMaterial))
     }
 }

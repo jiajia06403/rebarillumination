@@ -29,6 +29,9 @@ object RebarIlluminationRecipes {
     /** 可被水桶洗白的灯 = 16 标准色 + 彩虹（无色灯本身已是无色）。 */
     private val WASHABLE_SOURCES = RECOLOR_TARGETS
 
+    /** 已注册的灯形状配方条数，仅用于启动日志自检（应为 Σ 形状图案数 × 颜色数 = 108）。 */
+    private var registeredShapeRecipes = 0
+
     fun initialize() {
         // 注册荧石粉配方（不含彩虹；无色没有荧石粉）。
         LampColor.entries.filter { it.hasIllumar && it != LampColor.RAINBOW }.forEach { color ->
@@ -37,13 +40,9 @@ object RebarIlluminationRecipes {
 
         registerRainbowIllumarRecipe()
 
-        // 注册所有形状的灯配方。
-        LampColor.entries.forEach { color ->
-            registerLampRecipe(color)
-            registerPillarLampRecipe(color)
-            registerBarLampRecipe(color)
-            registerSphereLampRecipe(color)
-            registerWallLampRecipe(color)
+        // 注册所有形状的灯配方（图案数据在 LampShape 中，一路生成，无重复代码）。
+        LampShape.entries.forEach { shape ->
+            LampColor.entries.forEach { color -> registerShapeRecipes(shape, color) }
         }
 
         // 改色：灯 + 荧石粉 → 新颜色的同类灯（排除同色；彩虹灯也可直接染成单色）。
@@ -51,6 +50,8 @@ object RebarIlluminationRecipes {
 
         // 洗白：有色灯 + 水桶 → 无色灯（空桶由原版 craftRemainder 自动返还）。
         registerWashRecipes()
+
+        RebarIlluminationAddon.instance.logger.info("已注册 $registeredShapeRecipes 条灯具合成配方")
     }
 
     private fun registerIllumarRecipe(color: LampColor) {
@@ -98,149 +99,37 @@ object RebarIlluminationRecipes {
         ShapelessRecipeType.addRecipe(ShapelessRebarRecipe.fromVanilla(recipe))
     }
 
-    private fun registerLampRecipe(color: LampColor) {
-        val lampKey = LampShape.LAMP.blockKey(color)
-        val schema = RebarRegistry.ITEMS[lampKey] ?: return
-        val lampItem = schema.createNewItemStack()
+    /** 金属粒原料选择器：铁粒 / 金粒 / 铜粒任一。 */
+    private val NUGGETS = RecipeChoice.MaterialChoice(
+        Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
+    )
 
-        val recipe = if (color.hasIllumar) {
-            val illumarItem = illumarItemOf(color) ?: return
-            ShapedRecipe(lampKey, lampItem)
-                .shape("NNN", "NIN", "NNN")
-                .setIngredient('I', RecipeChoice.exactChoice(illumarItem))
-                .setIngredient('N', RecipeChoice.MaterialChoice(
-                    Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
-                ))
-        } else {
-            ShapedRecipe(lampKey, lampItem)
-                .shape("NNN", "NGN", "NNN")
-                .setIngredient('G', Material.GLOWSTONE_DUST)
-                .setIngredient('N', RecipeChoice.MaterialChoice(
-                    Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
-                ))
+    /**
+     * 按 [LampShape] 中登记的图案，为「某形状 + 某颜色」注册全部合成配方。
+     *
+     * 重构前这里是 5 个结构雷同的函数（共约 140 行），差异仅在图案字符串与 key；
+     * 现在图案数据化进 [LampShape]，本函数只负责「取图案 → 填原料 → 注册」。
+     *  - 有荧石粉的颜色：`I` = 该色荧石粉（精确匹配 Rebar 物品）
+     *  - 无色（无荧石粉）：`G` = 萤石粉
+     *  - `N` = 任意金属粒
+     */
+    private fun registerShapeRecipes(shape: LampShape, color: LampColor) {
+        val schema = RebarRegistry.ITEMS[shape.blockKey(color)] ?: return
+
+        val illumar = if (color.hasIllumar) illumarItemOf(color) ?: return else null
+        val patterns = if (color.hasIllumar) shape.illumarPatterns else shape.glowstonePatterns
+        val catalystChar = if (color.hasIllumar) 'I' else 'G'
+        val catalystChoice = if (illumar != null) RecipeChoice.exactChoice(illumar)
+        else RecipeChoice.MaterialChoice(Material.GLOWSTONE_DUST)
+
+        patterns.forEachIndexed { index, pattern ->
+            val recipe = ShapedRecipe(shape.recipeKey(color, index), schema.createNewItemStack())
+                .shape(*pattern.toTypedArray())
+                .setIngredient(catalystChar, catalystChoice)
+                .setIngredient('N', NUGGETS)
+            ShapedRecipeType.addRecipe(ShapedRebarRecipe.fromVanilla(recipe))
+            registeredShapeRecipes++
         }
-
-        ShapedRecipeType.addRecipe(ShapedRebarRecipe.fromVanilla(recipe))
-    }
-
-    private fun registerPillarLampRecipe(color: LampColor) {
-        val pillarLampKey = LampShape.PILLAR.blockKey(color)
-        val schema = RebarRegistry.ITEMS[pillarLampKey] ?: return
-        val pillarLampItem = schema.createNewItemStack()
-
-        val recipe = if (color.hasIllumar) {
-            val illumarItem = illumarItemOf(color) ?: return
-            ShapedRecipe(pillarLampKey, pillarLampItem)
-                .shape(" N ", " I ", " N ")
-                .setIngredient('I', RecipeChoice.exactChoice(illumarItem))
-                .setIngredient('N', RecipeChoice.MaterialChoice(
-                    Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
-                ))
-        } else {
-            ShapedRecipe(pillarLampKey, pillarLampItem)
-                .shape(" N ", " G ", " N ")
-                .setIngredient('G', Material.GLOWSTONE_DUST)
-                .setIngredient('N', RecipeChoice.MaterialChoice(
-                    Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
-                ))
-        }
-
-        ShapedRecipeType.addRecipe(ShapedRebarRecipe.fromVanilla(recipe))
-    }
-
-    private fun registerBarLampRecipe(color: LampColor) {
-        val barLampKey = LampShape.BAR.blockKey(color)
-        val schema = RebarRegistry.ITEMS[barLampKey] ?: return
-        val barLampItem = schema.createNewItemStack()
-
-        val recipe = if (color.hasIllumar) {
-            val illumarItem = illumarItemOf(color) ?: return
-            ShapedRecipe(barLampKey, barLampItem)
-                .shape("NIN")
-                .setIngredient('I', RecipeChoice.exactChoice(illumarItem))
-                .setIngredient('N', RecipeChoice.MaterialChoice(
-                    Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
-                ))
-        } else {
-            ShapedRecipe(barLampKey, barLampItem)
-                .shape("NGN")
-                .setIngredient('G', Material.GLOWSTONE_DUST)
-                .setIngredient('N', RecipeChoice.MaterialChoice(
-                    Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
-                ))
-        }
-
-        ShapedRecipeType.addRecipe(ShapedRebarRecipe.fromVanilla(recipe))
-    }
-
-    private fun registerSphereLampRecipe(color: LampColor) {
-        val sphereLampKey = LampShape.SPHERE.blockKey(color)
-        val schema = RebarRegistry.ITEMS[sphereLampKey] ?: return
-        val sphereLampItem = schema.createNewItemStack()
-
-        val recipe = if (color.hasIllumar) {
-            val illumarItem = illumarItemOf(color) ?: return
-            ShapedRecipe(sphereLampKey, sphereLampItem)
-                .shape(" N ", "NIN", " N ")
-                .setIngredient('I', RecipeChoice.exactChoice(illumarItem))
-                .setIngredient('N', RecipeChoice.MaterialChoice(
-                    Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
-                ))
-        } else {
-            ShapedRecipe(sphereLampKey, sphereLampItem)
-                .shape(" N ", "NGN", " N ")
-                .setIngredient('G', Material.GLOWSTONE_DUST)
-                .setIngredient('N', RecipeChoice.MaterialChoice(
-                    Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
-                ))
-        }
-
-        ShapedRecipeType.addRecipe(ShapedRebarRecipe.fromVanilla(recipe))
-    }
-
-    private fun registerWallLampRecipe(color: LampColor) {
-        val patchLampKey = LampShape.PATCH.blockKey(color)
-        val schema = RebarRegistry.ITEMS[patchLampKey] ?: return
-        val wallLampItem = schema.createNewItemStack()
-        val suffix = color.name.lowercase()
-
-        val (shapeA, shapeB) = if (color.hasIllumar) {
-            val illumarItem = illumarItemOf(color) ?: return
-            val top = ShapedRecipe(
-                NamespacedKey(RebarIlluminationAddon.instance, "${LampShape.PATCH.blockKeyPrefix}_${suffix}_top"),
-                wallLampItem.clone()
-            ).shape("NNN", " I ").setIngredient('I', RecipeChoice.exactChoice(illumarItem))
-                .setIngredient('N', RecipeChoice.MaterialChoice(
-                    Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
-                ))
-            val center = ShapedRecipe(
-                NamespacedKey(RebarIlluminationAddon.instance, "${LampShape.PATCH.blockKeyPrefix}_${suffix}_center"),
-                wallLampItem.clone()
-            ).shape(" I ", "NNN").setIngredient('I', RecipeChoice.exactChoice(illumarItem))
-                .setIngredient('N', RecipeChoice.MaterialChoice(
-                    Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
-                ))
-            top to center
-        } else {
-            val top = ShapedRecipe(
-                NamespacedKey(RebarIlluminationAddon.instance, "${LampShape.PATCH.blockKeyPrefix}_${suffix}_top"),
-                wallLampItem.clone()
-            ).shape("NNN", " G ").setIngredient('G', Material.GLOWSTONE_DUST)
-                .setIngredient('N', RecipeChoice.MaterialChoice(
-                    Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
-                ))
-            val center = ShapedRecipe(
-                NamespacedKey(RebarIlluminationAddon.instance, "${LampShape.PATCH.blockKeyPrefix}_${suffix}_center"),
-                wallLampItem.clone()
-            ).shape(" G ", "NNN").setIngredient('G', Material.GLOWSTONE_DUST)
-                .setIngredient('N', RecipeChoice.MaterialChoice(
-                    Material.IRON_NUGGET, Material.GOLD_NUGGET, Material.COPPER_NUGGET
-                ))
-            top to center
-        }
-
-        ShapedRecipeType.addRecipe(ShapedRebarRecipe.fromVanilla(shapeA))
-        ShapedRecipeType.addRecipe(ShapedRebarRecipe.fromVanilla(shapeB))
     }
 
     /** 取得某颜色荧石粉的物品副本（无荧石粉时返回 null）。 */

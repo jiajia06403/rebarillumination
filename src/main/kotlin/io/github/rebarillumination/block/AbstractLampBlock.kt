@@ -10,14 +10,14 @@ import io.github.pylonmc.rebar.block.interfaces.InteractRebarBlockHandler
 import io.github.pylonmc.rebar.block.interfaces.TickingRebarBlock
 import io.github.pylonmc.rebar.event.api.annotation.MultiHandler
 import io.github.pylonmc.rebar.waila.WailaDisplay
+import io.github.rebarillumination.LampConfig
+import io.github.rebarillumination.LampKeys
 import io.github.rebarillumination.LampShape
 import io.github.rebarillumination.RebarIlluminationAddon
 import io.github.rebarillumination.util.LampColor
-import kotlinx.coroutines.Job
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
 import org.bukkit.Material
-import org.bukkit.NamespacedKey
 import org.bukkit.Sound
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
@@ -45,7 +45,7 @@ import org.bukkit.util.Vector
  *  - [shape]：所属 LampShape（决定注册 key 前缀，于构造时传入以避免父类初始化期访问子类属性）
  *  - [spawnDisplayEntities]：根据形状构建 shell / light 展示实体
  *  - [updateRainbowDisplay]：彩虹模式下的外观更新
- *  - 少量 open 参数（偏移距离、音效、掉落退路材质等）
+ *  - 少量 open 参数（外壳半厚 [shellHalfDepth]、音效、掉落退路材质等）
  */
 abstract class AbstractLampBlock(
     block: Block,
@@ -60,14 +60,23 @@ abstract class AbstractLampBlock(
     FaultyLamp,
     RainbowLamp {
 
-    /** 展示实体相对方块中心的偏移距离（0 表示对齐方块中心）。 */
-    protected open val displayOffset: Double = 0.0
+    /**
+     * 外壳沿朝向轴的半厚度（方块单位）。
+     *
+     * [facing] 指向放置者、即背离依附方块的一侧，依附面则是方块朝 `-facing` 的那个面。
+     * 灯具整体贴在依附面外侧，因此展示实体中心自方块中心沿 `-facing` 推移
+     * `0.5 + [SURFACE_GAP] + shellHalfDepth`：外壳靠依附面的一侧恰好落在依附面之外，
+     * 灯芯更薄且与外壳同心，自然不会穿进依附方块。
+     * 方块灯（[usesBlockTexture]）的外壳就是方块本身，保持 0。
+     */
+    protected open val shellHalfDepth: Double
+        get() = 0.0
 
     /** 是否在方块本身上显示材质（true 表示使用真实染色玻璃，无需贴片实体）。 */
     protected open val usesBlockTexture: Boolean = false
 
     /** 用于判断“实体是否已存在”的主实体名（普通灯只有 light，其余形状有 shell）。 */
-    protected open val primaryEntityName: String = "shell"
+    protected open val primaryEntityName: String = ENTITY_SHELL
 
     /** 开关灯音效的音量与音高（各形状略有差别）。 */
     protected open val toggleSoundVolume: Float = 1.0f
@@ -77,20 +86,15 @@ abstract class AbstractLampBlock(
     protected open val fallbackDropMaterial: Material
         get() = Material.STRUCTURE_VOID
 
-    companion object {
-        private val IS_LIT_KEY = NamespacedKey(RebarIlluminationAddon.instance, "is_lit")
-        private val FACING_KEY = NamespacedKey(RebarIlluminationAddon.instance, "facing")
-    }
 
-    // ---- 由 FaultyLamp / RainbowLamp 接口要求、在此统一持有的状态 ----
+    // ---- 状态对象（由 FaultyLamp / RainbowLamp 的默认方法委托读写，基类不再堆字段） ----
+    override val fault = FaultState()
+    override val rainbow = RainbowState()
+
     override var isLit: Boolean = true
     override var lampColor: LampColor = LampColor.WHITE
     override var facing: BlockFace = context.facingVertical
-    override var isFaulty: Boolean = false
-    override var faultyEndTick: Long = 0L
     override var isRainbow: Boolean = false
-    override var lastRainbowColorIndex: Int = -1
-    override var rainbowJob: Job? = null
     override var disableBlockTextureEntity: Boolean = false
 
     init {
@@ -99,28 +103,36 @@ abstract class AbstractLampBlock(
         val colorName = key.key.removePrefix("${shape.blockKeyPrefix}_")
         lampColor = LampColor.fromName(colorName)
         isRainbow = colorName == "rainbow"
-        // 统一设置故障检测 tick 间隔，修复重构前 SphereLampBlock 漏写导致的不一致。
-        setTickInterval(FaultyLamp.lampFaultTickInterval)
+        // 统一 tick 间隔（驱动故障检测与彩虹换色）。彩虹灯按 gameTime 算颜色序号，
+        // 换色精度受 tick 间隔限制，故取其与换色间隔的较小值，避免调大故障间隔后换色变粗。
+        val interval = if (isRainbow) {
+            minOf(LampConfig.lampFaultTickInterval, LampConfig.rainbowColorChangeInterval)
+        } else {
+            LampConfig.lampFaultTickInterval
+        }
+        setTickInterval(interval)
     }
 
     /** 从持久化数据恢复公共状态；子类通过 [readPersistentData] 补充自身字段。 */
     protected fun readState(pdc: PersistentDataContainer) {
-        isLit = pdc.get(IS_LIT_KEY, PersistentDataType.BOOLEAN) ?: true
-        facing = pdc.get(FACING_KEY, PersistentDataType.STRING)?.let { BlockFace.valueOf(it) } ?: BlockFace.UP
+        isLit = pdc.get(LampKeys.IS_LIT, PersistentDataType.BOOLEAN) ?: true
+        facing = pdc.get(LampKeys.FACING, PersistentDataType.STRING)?.let { BlockFace.valueOf(it) } ?: BlockFace.UP
         readPersistentData(pdc)
-        isFaulty = pdc.get(IS_FAULTY_KEY, PersistentDataType.BOOLEAN) ?: false
-        faultyEndTick = pdc.get(FAULTY_TICK_KEY, PersistentDataType.LONG) ?: 0L
+        fault.load(
+            pdc.get(LampKeys.IS_FAULTY, PersistentDataType.BOOLEAN) ?: false,
+            pdc.get(LampKeys.FAULTY_END_TICK, PersistentDataType.LONG) ?: 0L
+        )
     }
 
     /** 子类在此读取额外的持久化字段（如 BarLamp 的水平朝向）。 */
     protected open fun readPersistentData(pdc: PersistentDataContainer) {}
 
     override fun write(pdc: PersistentDataContainer) {
-        pdc.set(IS_LIT_KEY, PersistentDataType.BOOLEAN, isLit)
-        pdc.set(FACING_KEY, PersistentDataType.STRING, facing.name)
+        pdc.set(LampKeys.IS_LIT, PersistentDataType.BOOLEAN, isLit)
+        pdc.set(LampKeys.FACING, PersistentDataType.STRING, facing.name)
         writePersistentData(pdc)
-        pdc.set(IS_FAULTY_KEY, PersistentDataType.BOOLEAN, isFaulty)
-        pdc.set(FAULTY_TICK_KEY, PersistentDataType.LONG, faultyEndTick)
+        pdc.set(LampKeys.IS_FAULTY, PersistentDataType.BOOLEAN, fault.active)
+        pdc.set(LampKeys.FAULTY_END_TICK, PersistentDataType.LONG, fault.endTick)
     }
 
     /** 子类在此写入额外的持久化字段（如 BarLamp 的水平朝向）。 */
@@ -132,21 +144,36 @@ abstract class AbstractLampBlock(
             spawnDisplayEntities()
         }
         if (!usesBlockTexture) disableBlockTextureEntity = true
-        if (isRainbow) startRainbowTask()
+        repositionDisplayEntities()
     }
 
+    /**
+     * 区块回载时重建展示实体坐标即可；彩虹变色由 [tick] 自动续上，
+     * 无需在此重启任何任务（旧实现只在 postInitialise 启动协程，回载后永久停色）。
+     */
     override fun postLoad() {
         if (!usesBlockTexture) disableBlockTextureEntity = true
+        repositionDisplayEntities()
         updateDisplayEntities()
-        if (isRainbow) updateRainbowDisplay(LampColor.WHITE)
+        // 强制下一次 tick 重新计算颜色，避免沿用一个可能已过期的序号。
+        lastRainbowColorIndex = -1
     }
 
     /** 由子类实现：根据形状构建 shell / light 展示实体（在 create 构造器路径中调用）。 */
     protected abstract fun spawnDisplayEntities()
 
     // ---- 展示实体 ----
+    /**
+     * 彩虹换色的默认实现：把 [ENTITY_SHELL] 的材质换成目标颜色。
+     * 4 个以展示实体呈现颜色的形状直接沿用；方块灯（[LampBlock]）覆写为改方块类型。
+     */
+    override fun updateRainbowDisplay(color: LampColor) {
+        getHeldEntity(ItemDisplay::class.java, ENTITY_SHELL)
+            ?.setItemStack(ItemStack(color.stainedGlassMaterial))
+    }
+
     override fun updateDisplayEntities() {
-        val lightDisplay = getHeldEntity(ItemDisplay::class.java, "light")
+        val lightDisplay = getHeldEntity(ItemDisplay::class.java, ENTITY_LIGHT)
         val displayMaterial = when {
             !isLit -> Material.NETHERITE_BLOCK
             isCurrentlyFaulty() -> Material.REDSTONE_BLOCK
@@ -156,20 +183,42 @@ abstract class AbstractLampBlock(
     }
 
     /**
-     * 展示实体（光源）所在的精确位置：方块中心沿当前 [facing] 偏移 [displayOffset]。
-     * 所有形状都遵循同一套“朝向→偏移”约定，仅偏移距离不同，因此在此统一实现。
+     * 展示实体（外壳 + 灯芯）所在的精确位置：方块中心沿 `-facing`（朝向依附面）偏移。
+     *
+     * 偏移量 = 半边长 0.5 + 间隙 [SURFACE_GAP] + 外壳半厚 [shellHalfDepth]，
+     * 即整个灯具贴着依附面外侧摆放、不钻进依附方块；间隙让外壳内表面与依附面错开，
+     * 避免两面共面导致的 z-fighting。方块灯的外壳就是方块自身，偏移保持 0。
      */
     override fun getDisplayEntityLocation(): Location {
-        val offset = when (facing) {
-            BlockFace.UP -> Vector(0.0, -displayOffset, 0.0)
-            BlockFace.DOWN -> Vector(0.0, displayOffset, 0.0)
-            BlockFace.NORTH -> Vector(0.0, 0.0, displayOffset)
-            BlockFace.SOUTH -> Vector(0.0, 0.0, -displayOffset)
-            BlockFace.EAST -> Vector(-displayOffset, 0.0, 0.0)
-            BlockFace.WEST -> Vector(displayOffset, 0.0, 0.0)
+        val offset = if (usesBlockTexture) 0.0 else 0.5 + SURFACE_GAP + shellHalfDepth
+        val offsetVector = when (facing) {
+            BlockFace.UP -> Vector(0.0, -offset, 0.0)
+            BlockFace.DOWN -> Vector(0.0, offset, 0.0)
+            BlockFace.NORTH -> Vector(0.0, 0.0, offset)
+            BlockFace.SOUTH -> Vector(0.0, 0.0, -offset)
+            BlockFace.EAST -> Vector(-offset, 0.0, 0.0)
+            BlockFace.WEST -> Vector(offset, 0.0, 0.0)
             else -> Vector(0.0, 0.0, 0.0)
         }
-        return block.location.toCenterLocation().add(offset)
+        return block.location.toCenterLocation().add(offsetVector)
+    }
+
+    /**
+     * 把已有的展示实体挪到 [getDisplayEntityLocation]。
+     *
+     * 展示实体的坐标持久化在区块里，老存档中的灯具仍停在被嵌进依附方块的旧位置，
+     * 只在新建时定位无法修正，故初始化 / 区块回载时顺带校正。
+     * 尽力而为：实体尚未加载时跳过（此时它仍在旧坐标，下次回载或开关灯时再校正）。
+     */
+    private fun repositionDisplayEntities() {
+        val target = getDisplayEntityLocation()
+        DISPLAY_ENTITY_NAMES.forEach { name ->
+            val entity = getHeldEntity(name) ?: return@forEach
+            val moved = entity.world != target.world || entity.location.distanceSquared(target) > 1.0e-6
+            if (moved) {
+                entity.teleport(target)
+            }
+        }
     }
 
     // ---- 交互 ----
@@ -218,17 +267,23 @@ abstract class AbstractLampBlock(
 
     // ---- 破坏 / 掉落 / tick ----
     override fun onPreBlockBreak(context: BlockBreakContext): Boolean {
-        stopRainbowTask()
         tryRemoveAllEntities()
         return true
     }
 
     override fun getDropItem(context: BlockBreakContext): ItemStack? {
-        return defaultItem?.createNewItemStack() ?: ItemStack(fallbackDropMaterial)
+        defaultItem?.let { return it.createNewItemStack() }
+        // 正常情况不会走到这里：只有物品注册失败（如被其他插件按 key 覆盖）才会没有默认物品。
+        RebarIlluminationAddon.instance.logger.warning(
+            "方块 ${key.asString()} 未关联物品，破坏后掉落 ${fallbackDropMaterial}（请在启动日志中查找对应的注册错误）"
+        )
+        return ItemStack(fallbackDropMaterial)
     }
 
     override fun tick() {
-        tickFaultyMode()
+        // tick 仅对已加载区块生效，区块回载后自动恢复，无需额外重启逻辑。
+        if (isFaulty) tickFaultyMode()
+        if (isRainbow) tickRainbow()
     }
 
     // ---- WAILA ----
@@ -241,5 +296,24 @@ abstract class AbstractLampBlock(
         }
         display.add(status)
         return display
+    }
+
+    companion object {
+        /**
+         * 外壳靠依附面的一侧与依附面之间的间隙（方块单位）。
+         *
+         * 完全贴合会让两个面处于同一深度，斜视或远距离时 z-fighting 闪烁；
+         * 0.01 约 0.16 像素，肉眼不可见，也足够盖住深度缓冲的精度误差。
+         */
+        private const val SURFACE_GAP: Double = 0.01
+
+        /** 外壳展示实体名：承载颜色（彩虹换色改的是它的材质）。 */
+        const val ENTITY_SHELL = "shell"
+
+        /** 光源核心展示实体名：承载明暗/故障（开关灯改的是它的材质）。 */
+        const val ENTITY_LIGHT = "light"
+
+        /** 各形状的展示实体名（与子类 [spawnDisplayEntities] 中的命名一致）。 */
+        private val DISPLAY_ENTITY_NAMES = listOf(ENTITY_SHELL, ENTITY_LIGHT)
     }
 }

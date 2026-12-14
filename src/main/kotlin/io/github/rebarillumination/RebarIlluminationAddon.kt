@@ -1,22 +1,21 @@
 package io.github.rebarillumination
 
 import io.github.pylonmc.rebar.addon.RebarAddon
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import org.bukkit.Material
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.*
 
+/**
+ * 插件入口。
+ *
+ * 说明：原先这里持有一个绑定插件生命周期的 `CoroutineScope`，供彩虹灯变色协程使用。
+ * 彩虹灯改为 tick 驱动后已无任何协程调用（`kotlinx-coroutines-core` 依赖也已移除），
+ * scope 随之删除；将来若确实需要异步逻辑，再按插件生命周期重建即可。
+ */
 class RebarIlluminationAddon : JavaPlugin(), RebarAddon {
 
     companion object {
         lateinit var instance: RebarIlluminationAddon
-            private set
-        // 绑定插件生命周期的协程作用域。取代 GlobalScope，避免协程泄漏；
-        // onDisable 时统一取消，防止卸载 / reload 后协程继续访问已失效的插件对象。
-        lateinit var scope: CoroutineScope
             private set
     }
 
@@ -31,8 +30,6 @@ class RebarIlluminationAddon : JavaPlugin(), RebarAddon {
 
     override fun onEnable() {
         instance = this
-        // 每次启用（含 /reload）重建作用域，确保之前的取消不会影响新一次启动。
-        scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
         registerWithRebar()
 
         RebarIlluminationItems.initialize()
@@ -40,9 +37,5 @@ class RebarIlluminationAddon : JavaPlugin(), RebarAddon {
         RebarIlluminationRecipes.initialize()
         RebarIlluminationResearch.initialize()
         RebarIlluminationGuide.initialize()
-    }
-
-    override fun onDisable() {
-        scope.cancel()
     }
 }

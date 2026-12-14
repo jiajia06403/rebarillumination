@@ -4,11 +4,9 @@ import io.github.pylonmc.rebar.block.context.BlockCreateContext
 import io.github.pylonmc.rebar.entity.display.ItemDisplayBuilder
 import io.github.pylonmc.rebar.entity.display.transform.TransformBuilder
 import io.github.rebarillumination.LampShape
-import io.github.rebarillumination.util.LampColor
 import org.bukkit.Material
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
-import org.bukkit.entity.ItemDisplay
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataContainer
 
@@ -20,7 +18,11 @@ class PillarLampBlock(
     context: BlockCreateContext
 ) : AbstractLampBlock(block, context, LampShape.PILLAR) {
 
-    override val displayOffset: Double = 0.2
+    /** 外壳长轴长度：柱体始终沿朝向摆放，故灯具沿朝向轴的厚度即该长度。 */
+    private val shellLength: Double = 0.801
+
+    override val shellHalfDepth: Double
+        get() = shellLength / 2
 
     @Suppress("unused")
     constructor(block: Block, pdc: PersistentDataContainer) : this(
@@ -60,22 +62,18 @@ class PillarLampBlock(
             else -> { /* UP：无需旋转 */ }
         }
 
-        shellTransform.scale(0.301f, 0.801f, 0.301f)
+        val length = shellLength.toFloat()
+        shellTransform.scale(0.301f, length, 0.301f)
         lightTransform.scale(0.2f, 0.6f, 0.2f)
 
-        addEntity("shell", ItemDisplayBuilder()
+        addEntity(ENTITY_SHELL, ItemDisplayBuilder()
             .itemStack(ItemStack(lampColor.stainedGlassMaterial))
             .transformation(shellTransform.buildForItemDisplay())
             .build(loc))
 
-        addEntity("light", ItemDisplayBuilder()
+        addEntity(ENTITY_LIGHT, ItemDisplayBuilder()
             .itemStack(ItemStack(if (isLit) Material.SEA_LANTERN else Material.NETHERITE_BLOCK))
             .transformation(lightTransform.buildForItemDisplay())
             .build(loc))
-    }
-
-    override fun updateRainbowDisplay(color: LampColor) {
-        val shellDisplay = getHeldEntity(ItemDisplay::class.java, "shell")
-        shellDisplay?.setItemStack(ItemStack(color.stainedGlassMaterial))
     }
 }
