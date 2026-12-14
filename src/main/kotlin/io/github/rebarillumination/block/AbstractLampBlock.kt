@@ -176,6 +176,7 @@ abstract class AbstractLampBlock(
 
     // ---- 生命周期 ----
     override fun postInitialise() {
+        syncMergedBlockType()
         if (!isHeldEntityPresent(primaryEntityName)) {
             spawnDisplayEntities()
         }
@@ -188,11 +189,23 @@ abstract class AbstractLampBlock(
      * 无需在此重启任何任务（旧实现只在 postInitialise 启动协程，回载后永久停色）。
      */
     override fun postLoad() {
+        syncMergedBlockType()
         if (!usesBlockTexture) disableBlockTextureEntity = true
         repositionDisplayEntities()
         updateDisplayEntities()
         // 强制下一次 tick 重新计算颜色，避免沿用一个可能已过期的序号。
         lastRainbowColorIndex = -1
+    }
+
+    /**
+     * 合并后的方块灯（[usesDirectStainedGlass]）外壳就是方块本身：
+     * 注册时基础材质是默认白色玻璃，需按物品 PDC / 方块 PDC 中的颜色把方块类型切到对应染色玻璃。
+     * 老存档的每色方块 key 本身材质已正确，无需改动；彩虹灯由 [updateRainbowDisplay] 在 tick 中继续换色。
+     */
+    private fun syncMergedBlockType() {
+        if (isMergedKey && usesBlockTexture && block.type != lampColor.stainedGlassMaterial) {
+            block.type = lampColor.stainedGlassMaterial
+        }
     }
 
     /** 由子类实现：根据形状构建 shell / light 展示实体（在 create 构造器路径中调用）。 */

@@ -5,30 +5,28 @@ import io.github.pylonmc.rebar.recipe.ingredient.ItemChoice
 import io.github.pylonmc.rebar.registry.RebarRegistry
 import io.github.rebarillumination.util.LampColor
 import io.papermc.paper.datacomponent.DataComponentTypes
+import io.papermc.paper.persistence.PersistentDataContainerView
 import net.kyori.adventure.text.Component
 import org.bukkit.inventory.ItemStack
-import io.papermc.paper.persistence.PersistentDataContainerView
 import org.bukkit.persistence.PersistentDataType
 
 /**
- * 灯具「合并为单一物品」的试验性开关，当前仅对 [MERGED_SHAPE] 生效。
+ * 灯具「每种形状一个 Rebar 物品」的集中实现。
  *
  * 设计要点：
- *  - 试点形状的所有颜色共用一个 Rebar 物品 key（[mergedKey]，如 `sphere_lamp`）与同名方块 key。
+ *  - 每种形状的所有颜色共用一个 Rebar 物品 key（[mergedKey]，如 `sphere_lamp`）与同名方块 key。
  *  - 颜色存于物品 PDC 的 [LampKeys.LAMP_COLOR]，放置时由 [io.github.rebarillumination.block.AbstractLampBlock]
  *    从 `BlockCreateContext.item` 读出并写入方块 PDC；破坏掉落时再据此重建带色物品。
  *  - 每个颜色的显示 stack 由 [coloredStack] 构造：ITEM_MODEL 决定外观、ITEM_NAME 沿用既有每色语言键、
  *    PDC 决定逻辑颜色；指南与配方产物统一走这里，保证「指南仍展示全部颜色」。
  *  - [templateStack] 供注册阶段使用（此时 schema 尚未入 registry），与 [coloredStack] 共用 [colorize]，
  *    保证模板与运行时变体组件逐字段一致——改色配方靠 `addExact` 按组件精确匹配，任何差异都会失配。
- *  - 其余形状完全走旧逻辑（每色一个物品 key），因此本文件对其无副作用，便于小范围验证与回滚。
+ *  - 老存档中每色独立的方块 key 仍全部注册，颜色继续从 key 解析；破坏这类老灯也会掉落对应的合并物品。
  */
 object LampVariants {
 
-    /** 试点形状：球形灯。选它是因为它用展示实体呈现颜色、不涉及 block.type 切换，风险最低。 */
-    val MERGED_SHAPE: LampShape = LampShape.SPHERE
-
-    fun isMerged(shape: LampShape): Boolean = shape == MERGED_SHAPE
+    /** 所有形状均已合并为单物品；保留函数是为了让调用处语义清晰。 */
+    fun isMerged(shape: LampShape): Boolean = true
 
     /** 合并形状的物品 / 方块 key（不带颜色后缀）。 */
     fun mergedKey(shape: LampShape) = LampKeys.mergedLampKey(shape)
