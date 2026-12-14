@@ -139,8 +139,22 @@ object LampKeys {
     /** 当前故障的结束时刻（世界 gameTime）。 */
     val FAULTY_END_TICK: NamespacedKey by lazy { key("faulty_tick") }
 
+    /**
+     * 合并物品变体的颜色，存于【物品】PDC（字符串，取 [LampColor.name]）。
+     *
+     * 试点阶段只对 [LampVariants.MERGED_SHAPE] 生效：该形状的所有颜色共用一个物品 key，
+     * 颜色由本键决定；其余形状仍以物品 key 区分颜色。方块侧复用同名键持久化。
+     */
+    val LAMP_COLOR: NamespacedKey by lazy { key("lamp_color") }
+
     /** 插件配置根节 `config.yml` 中的键。 */
     val CONFIG_KEY: NamespacedKey by lazy { key("decoration_lamp") }
+
+    /**
+     * 合并形状的新物品 / 方块 key（不带颜色后缀），例如球形灯为 `sphere_lamp`。
+     * 老存档中每色独立的方块 key（如 `sphere_lamp_red`）依旧注册，互不冲突。
+     */
+    fun mergedLampKey(shape: LampShape): NamespacedKey = key(shape.blockKeyPrefix)
 
     // ---- 指南页 / 研究 key ----
 

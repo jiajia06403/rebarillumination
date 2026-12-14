@@ -17,12 +17,17 @@ object RebarIlluminationResearch {
             .filter { it != LampColor.RAINBOW && it != LampColor.COLORLESS }
             .forEach { color ->
                 unlocks.add(LampKeys.illumarKey(color))
-                LampShape.entries.forEach { shape -> unlocks.add(shape.blockKey(color)) }
+                LampShape.entries.forEach { shape ->
+                    // 合并形状只解锁一个 key（颜色由 PDC 决定，不再按 key 解锁）。
+                    unlocks.add(if (LampVariants.isMerged(shape)) LampVariants.mergedKey(shape) else shape.blockKey(color))
+                }
             }
 
         // 彩虹系列。
         unlocks.add(LampKeys.illumarKey(LampColor.RAINBOW))
-        LampShape.entries.forEach { shape -> unlocks.add(shape.blockKey(LampColor.RAINBOW)) }
+        LampShape.entries.forEach { shape ->
+            unlocks.add(if (LampVariants.isMerged(shape)) LampVariants.mergedKey(shape) else shape.blockKey(LampColor.RAINBOW))
+        }
 
         val researchKey = LampKeys.ROOT
         val icon = ItemStackBuilder.rebar(Material.GLOWSTONE_DUST, researchKey).build()

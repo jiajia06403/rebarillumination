@@ -4,3 +4,4 @@ min-fault-duration: 2
 max-fault-duration: 10
 right-click-fix-chance: 0.05
 rainbow-color-change-interval: 10
+wind-charge-toggle: true

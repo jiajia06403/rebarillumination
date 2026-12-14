@@ -7,6 +7,7 @@ import io.github.rebarillumination.util.LampColor
 import io.papermc.paper.datacomponent.DataComponentTypes
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
+import org.bukkit.persistence.PersistentDataType
 
 object RebarIlluminationItems {
 
@@ -28,9 +29,21 @@ object RebarIlluminationItems {
         clearLore().lore(Component.translatable("$namespace.$suffix"))
 
     fun initialize() {
-        // 注册各颜色的灯物品（方块类）。
+        // 试点：合并形状（球形灯）只注册 1 个物品 key，颜色交由物品 PDC 决定。
+        // 模板本身带默认色（白色）的 ITEM_MODEL 与 PDC，实际变体由 LampVariants.coloredStack 生成。
+        val merged = LampVariants.MERGED_SHAPE
+        val mergedKey = LampVariants.mergedKey(merged)
+        val mergedColor = LampVariants.templateColor()
+        val mergedBase = ItemStackBuilder.rebar(Material.STRUCTURE_VOID, mergedKey)
+            .useSharedLore(mergedKey.namespace, LAMP_LORE_SUFFIX)
+            .build()
+        val mergedTemplate = LampVariants.templateStack(merged, mergedBase, mergedColor)
+        RebarItem.register(merged.itemClass.java, mergedTemplate).withBlock(mergedKey)
+
+        // 其余形状 / 其余颜色：保持旧的每色一个物品 key。
         LampColor.entries.forEach { color ->
             LampShape.entries.forEach { shape ->
+                if (LampVariants.isMerged(shape)) return@forEach
                 val key = shape.blockKey(color)
                 val builder = if (shape.usesDirectStainedGlass) {
                     // 普通灯：物品直接使用染色玻璃材质。

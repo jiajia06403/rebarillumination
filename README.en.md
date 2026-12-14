@@ -20,7 +20,7 @@ Rebar Illumination is an addon for the Rebar framework that provides a rich colo
 - **16 Colors**: Supports all 16 Minecraft dye colors
 - **Interactive Control**: Sneak + Right Click to toggle lamp state
 - **Faulty Mode**: Lamps can enter a random blinking state
-- **Note**: All lamps require DynamicLight plugin or shader pack to emit light, and do not affect actual lighting
+- **Note**: Lamps are **decorative lighting** and do not emit real light; the vanilla light engine only has light levels and does not support colored light. A client-side shader pack can make lamps *visually* glow, but this does not affect ambient light levels. [LambDynamicLights](https://modrinth.com/mod/lambdynamiclights) (LDL) is likewise a **client-side mod**: it only lights up held/dropped luminous items and burning entities, so placed lamps usually will **not** glow from it. To actually light up the surroundings, a protocol-based server-side dynamic light solution is required.
 
 ### 📦 Installation
 

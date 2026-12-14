@@ -13,6 +13,7 @@ import io.github.pylonmc.rebar.waila.WailaDisplay
 import io.github.rebarillumination.LampConfig
 import io.github.rebarillumination.LampKeys
 import io.github.rebarillumination.LampShape
+import io.github.rebarillumination.LampVariants
 import io.github.rebarillumination.RebarIlluminationAddon
 import io.github.rebarillumination.util.LampColor
 import net.kyori.adventure.text.Component
@@ -63,10 +64,11 @@ abstract class AbstractLampBlock(
     /**
      * 外壳沿朝向轴的半厚度（方块单位）。
      *
-     * [facing] 指向放置者、即背离依附方块的一侧，依附面则是方块朝 `-facing` 的那个面。
-     * 灯具整体贴在依附面外侧，因此展示实体中心自方块中心沿 `-facing` 推移
-     * `0.5 + [SURFACE_GAP] + shellHalfDepth`：外壳靠依附面的一侧恰好落在依附面之外，
-     * 灯芯更薄且与外壳同心，自然不会穿进依附方块。
+     * `-facing` 指向依附方块，依附面就是方块朝 `-facing` 的那个面。
+     * 灯具收在**自己的方块格内**、只贴到依附面上：外壳靠依附面的一侧距该面留
+     * [SURFACE_GAP]，中心因此自方块中心沿 `-facing` 推移
+     * `0.5 - SURFACE_GAP - shellHalfDepth`。这样外壳不越过格子边界（不钻进依附方块），
+     * 灯芯更薄且与外壳同心，自然也不会穿出。
      * 方块灯（[usesBlockTexture]）的外壳就是方块本身，保持 0。
      */
     protected open val shellHalfDepth: Double
@@ -97,14 +99,39 @@ abstract class AbstractLampBlock(
     override var isRainbow: Boolean = false
     override var disableBlockTextureEntity: Boolean = false
 
+    /**
+     * 是否是无颜色后缀的合并方块 key。
+     *
+     * 老存档中的球形灯 key 仍带颜色后缀（如 `sphere_lamp_red`），必须继续按 key 解析颜色，
+     * 不能走新 PDC 逻辑，否则老灯回载后全部变白。
+     */
+    private val isMergedKey: Boolean
+        get() = LampVariants.isMerged(shape) && key.key == LampVariants.mergedKey(shape).key
+
     init {
-        // key 形如 "{blockKeyPrefix}_{color}"，需连分隔下划线一起去掉，否则得到 "_red" 之类
-        // 带前导下划线的字符串，fromName 匹配不到而回退成 WHITE，导致所有灯外壳变白。
-        val colorName = key.key.removePrefix("${shape.blockKeyPrefix}_")
-        lampColor = LampColor.fromName(colorName)
-        isRainbow = colorName == "rainbow"
-        // 统一 tick 间隔（驱动故障检测与彩虹换色）。彩虹灯按 gameTime 算颜色序号，
-        // 换色精度受 tick 间隔限制，故取其与换色间隔的较小值，避免调大故障间隔后换色变粗。
+        if (isMergedKey) {
+            // 新合并方块：颜色来自放置它的物品 PDC。
+            // create 路径 context.item 有值；load 路径为空，暂用默认色，随后 readState 覆盖。
+            val color = context.item?.persistentDataContainer
+                ?.let { LampVariants.colorFromPdc(it) }
+                ?: LampVariants.templateColor()
+            applyColor(color)
+        } else {
+            // key 形如 "{blockKeyPrefix}_{color}"，需连分隔下划线一起去掉，否则得到 "_red" 之类
+            // 带前导下划线的字符串，fromName 匹配不到而回退成 WHITE，导致所有灯外壳变白。
+            val colorName = key.key.removePrefix("${shape.blockKeyPrefix}_")
+            applyColor(LampColor.fromName(colorName))
+        }
+    }
+
+    /**
+     * 统一写入颜色并据此设置 tick 间隔（驱动故障检测与彩虹换色）。彩虹灯按 gameTime 算颜色序号，
+     * 换色精度受 tick 间隔限制，故取其与换色间隔的较小值，避免调大故障间隔后换色变粗。
+     * 合并形状在 load 时颜色由 [readState] 二次覆盖，故必须走同一函数以同步 tick 间隔。
+     */
+    private fun applyColor(color: LampColor) {
+        lampColor = color
+        isRainbow = color == LampColor.RAINBOW
         val interval = if (isRainbow) {
             minOf(LampConfig.lampFaultTickInterval, LampConfig.rainbowColorChangeInterval)
         } else {
@@ -115,6 +142,11 @@ abstract class AbstractLampBlock(
 
     /** 从持久化数据恢复公共状态；子类通过 [readPersistentData] 补充自身字段。 */
     protected fun readState(pdc: PersistentDataContainer) {
+        // 合并方块 load 时 context.item 为空、init 里先用默认色，这里用持久化的颜色覆盖。
+        // 老方块 key 带颜色后缀、init 已按 key 解析，PDC 中无 LAMP_COLOR，不受影响。
+        if (LampVariants.isMerged(shape)) {
+            LampVariants.colorFromPdc(pdc)?.let { applyColor(it) }
+        }
         isLit = pdc.get(LampKeys.IS_LIT, PersistentDataType.BOOLEAN) ?: true
         facing = pdc.get(LampKeys.FACING, PersistentDataType.STRING)?.let { BlockFace.valueOf(it) } ?: BlockFace.UP
         readPersistentData(pdc)
@@ -128,6 +160,10 @@ abstract class AbstractLampBlock(
     protected open fun readPersistentData(pdc: PersistentDataContainer) {}
 
     override fun write(pdc: PersistentDataContainer) {
+        // 合并方块颜色不在 key 里，必须落盘，否则回载后丢失。
+        if (LampVariants.isMerged(shape)) {
+            pdc.set(LampKeys.LAMP_COLOR, PersistentDataType.STRING, lampColor.name)
+        }
         pdc.set(LampKeys.IS_LIT, PersistentDataType.BOOLEAN, isLit)
         pdc.set(LampKeys.FACING, PersistentDataType.STRING, facing.name)
         writePersistentData(pdc)
@@ -185,12 +221,12 @@ abstract class AbstractLampBlock(
     /**
      * 展示实体（外壳 + 灯芯）所在的精确位置：方块中心沿 `-facing`（朝向依附面）偏移。
      *
-     * 偏移量 = 半边长 0.5 + 间隙 [SURFACE_GAP] + 外壳半厚 [shellHalfDepth]，
-     * 即整个灯具贴着依附面外侧摆放、不钻进依附方块；间隙让外壳内表面与依附面错开，
-     * 避免两面共面导致的 z-fighting。方块灯的外壳就是方块自身，偏移保持 0。
+     * 偏移量 = 半边长 0.5 - 间隙 [SURFACE_GAP] - 外壳半厚 [shellHalfDepth]：
+     * 灯具留在自己的方块格内、背面贴着依附面但留出间隙，既不越界钻进依附方块，
+     * 也不与依附面共面（z-fighting）。方块灯的外壳就是方块自身，偏移保持 0。
      */
     override fun getDisplayEntityLocation(): Location {
-        val offset = if (usesBlockTexture) 0.0 else 0.5 + SURFACE_GAP + shellHalfDepth
+        val offset = if (usesBlockTexture) 0.0 else (0.5 - SURFACE_GAP - shellHalfDepth).coerceAtLeast(0.0)
         val offsetVector = when (facing) {
             BlockFace.UP -> Vector(0.0, -offset, 0.0)
             BlockFace.DOWN -> Vector(0.0, offset, 0.0)
@@ -256,13 +292,22 @@ abstract class AbstractLampBlock(
         handleFaultyModeInteraction(event, priority)
     }
 
-    private fun toggleLight(player: Player) {
+    /**
+     * 切换开关状态。玩家交互传 [player] 以获得仅该玩家听到的音效；
+     * 风弹等非玩家触发源传 null，改为在灯具位置向周围播放。
+     */
+    fun toggleLight(player: Player? = null) {
         val previousLit = isLit
         isLit = !isLit
         updateDisplayEntities()
 
         val sound = if (previousLit) Sound.BLOCK_STONE_BUTTON_CLICK_OFF else Sound.BLOCK_STONE_BUTTON_CLICK_ON
-        player.playSound(getDisplayEntityLocation(), sound, toggleSoundVolume, toggleSoundPitch)
+        val location = getDisplayEntityLocation()
+        if (player != null) {
+            player.playSound(location, sound, toggleSoundVolume, toggleSoundPitch)
+        } else {
+            location.world.playSound(location, sound, toggleSoundVolume, toggleSoundPitch)
+        }
     }
 
     // ---- 破坏 / 掉落 / tick ----
@@ -272,12 +317,24 @@ abstract class AbstractLampBlock(
     }
 
     override fun getDropItem(context: BlockBreakContext): ItemStack? {
+        // 合并方块 defaultItem 是白色模板，必须按当前颜色现场重建，否则破坏后统一掉白色。
+        if (LampVariants.isMerged(shape)) {
+            LampVariants.coloredStack(shape, lampColor)?.let { return it }
+        }
         defaultItem?.let { return it.createNewItemStack() }
         // 正常情况不会走到这里：只有物品注册失败（如被其他插件按 key 覆盖）才会没有默认物品。
         RebarIlluminationAddon.instance.logger.warning(
             "方块 ${key.asString()} 未关联物品，破坏后掉落 ${fallbackDropMaterial}（请在启动日志中查找对应的注册错误）"
         )
         return ItemStack(fallbackDropMaterial)
+    }
+
+    override fun getPickItem(player: Player): ItemStack? {
+        // 创造/中键拾取同样要带色，避免拿到不变的白色模板。
+        if (LampVariants.isMerged(shape)) {
+            LampVariants.coloredStack(shape, lampColor)?.let { return it }
+        }
+        return super.getPickItem(player)
     }
 
     override fun tick() {
@@ -302,10 +359,11 @@ abstract class AbstractLampBlock(
         /**
          * 外壳靠依附面的一侧与依附面之间的间隙（方块单位）。
          *
-         * 完全贴合会让两个面处于同一深度，斜视或远距离时 z-fighting 闪烁；
-         * 0.01 约 0.16 像素，肉眼不可见，也足够盖住深度缓冲的精度误差。
+         * 不能为 0：两个面同深度会 z-fighting 闪烁。0.002（1/500 方块 ≈ 0.03 像素）近距离完全看不出缝隙，
+         * 仍是 24 位深度缓冲在数十格内精度（约 1e-4 量级）的十倍以上；仅当贴近依附面的是玻璃等
+         * 透明方块、隔着它远距离看背面时才可能出现极轻微闪烁。
          */
-        private const val SURFACE_GAP: Double = 0.01
+        private const val SURFACE_GAP: Double = 0.002
 
         /** 外壳展示实体名：承载颜色（彩虹换色改的是它的材质）。 */
         const val ENTITY_SHELL = "shell"

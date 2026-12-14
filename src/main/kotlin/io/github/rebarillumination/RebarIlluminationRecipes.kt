@@ -114,7 +114,7 @@ object RebarIlluminationRecipes {
      *  - `N` = 任意金属粒
      */
     private fun registerShapeRecipes(shape: LampShape, color: LampColor) {
-        val schema = RebarRegistry.ITEMS[shape.blockKey(color)] ?: return
+        val result = lampResultOf(shape, color) ?: return
 
         val illumar = if (color.hasIllumar) illumarItemOf(color) ?: return else null
         val patterns = if (color.hasIllumar) shape.illumarPatterns else shape.glowstonePatterns
@@ -123,7 +123,7 @@ object RebarIlluminationRecipes {
         else RecipeChoice.MaterialChoice(Material.GLOWSTONE_DUST)
 
         patterns.forEachIndexed { index, pattern ->
-            val recipe = ShapedRecipe(shape.recipeKey(color, index), schema.createNewItemStack())
+            val recipe = ShapedRecipe(shape.recipeKey(color, index), result.clone())
                 .shape(*pattern.toTypedArray())
                 .setIngredient(catalystChar, catalystChoice)
                 .setIngredient('N', NUGGETS)
@@ -131,6 +131,30 @@ object RebarIlluminationRecipes {
             registeredShapeRecipes++
         }
     }
+
+    /**
+     * 某形状某颜色的「产物物品」。
+     *
+     * 合并形状没有 `sphere_lamp_<color>` 物品 key（只有 `sphere_lamp`），故走 [LampVariants.coloredStack]
+     * 现场构造带色 stack；其余形状沿用 schema 模板。
+     */
+    private fun lampResultOf(shape: LampShape, color: LampColor): ItemStack? =
+        if (LampVariants.isMerged(shape)) LampVariants.coloredStack(shape, color)
+        else RebarRegistry.ITEMS[shape.blockKey(color)]?.createNewItemStack()
+
+    /**
+     * 某形状若干颜色灯的「原料选择器」。
+     *
+     * 合并形状用 [LampVariants.choiceForColors] 按组件精确区分颜色；其余形状仍按 schema 模糊匹配
+     * （不比较组件，见 [choiceOf]）。
+     */
+    private fun lampSourceChoiceOf(shape: LampShape, colors: Collection<LampColor>): ItemChoice? =
+        if (LampVariants.isMerged(shape)) {
+            LampVariants.choiceForColors(shape, colors)
+        } else {
+            val schemas = colors.mapNotNull { RebarRegistry.ITEMS[shape.blockKey(it)] }
+            if (schemas.size == colors.size) choiceOf(*schemas.toTypedArray()) else null
+        }
 
     /** 取得某颜色荧石粉的物品副本（无荧石粉时返回 null）。 */
     private fun illumarItemOf(color: LampColor): ItemStack? {
@@ -171,18 +195,15 @@ object RebarIlluminationRecipes {
         LampShape.entries.forEach { shape ->
             for (target in RECOLOR_TARGETS) {
                 val illumarSchema = RebarRegistry.ITEMS[LampKeys.illumarKey(target)] ?: continue
-                val resultSchema = RebarRegistry.ITEMS[shape.blockKey(target)] ?: continue
+                val result = lampResultOf(shape, target) ?: continue
 
-                val sourceSchemas = RECOLOR_SOURCES
-                    .filter { it != target }
-                    .mapNotNull { RebarRegistry.ITEMS[shape.blockKey(it)] }
-                // 源物品缺失时跳过该条，避免注册出残缺配方。
-                if (sourceSchemas.size != RECOLOR_SOURCES.size - 1) continue
+                // 源 = 除目标色外的全部颜色。合并形状按 PDC 颜色精确匹配，其余按 schema 模糊匹配。
+                val sourceChoice = lampSourceChoiceOf(shape, RECOLOR_SOURCES.filter { it != target }) ?: continue
 
                 registerShapeless(
                     LampKeys.recolorRecipeKey(shape, target),
-                    resultSchema.createNewItemStack(),
-                    listOf(choiceOf(illumarSchema), choiceOf(*sourceSchemas.toTypedArray()))
+                    result,
+                    listOf(choiceOf(illumarSchema), sourceChoice)
                 )
             }
         }
@@ -195,15 +216,13 @@ object RebarIlluminationRecipes {
      */
     private fun registerWashRecipes() {
         LampShape.entries.forEach { shape ->
-            val resultSchema = RebarRegistry.ITEMS[shape.blockKey(LampColor.COLORLESS)] ?: return@forEach
-
-            val sourceSchemas = WASHABLE_SOURCES.mapNotNull { RebarRegistry.ITEMS[shape.blockKey(it)] }
-            if (sourceSchemas.size != WASHABLE_SOURCES.size) return@forEach
+            val result = lampResultOf(shape, LampColor.COLORLESS) ?: return@forEach
+            val sourceChoice = lampSourceChoiceOf(shape, WASHABLE_SOURCES) ?: return@forEach
 
             registerShapeless(
                 LampKeys.washRecipeKey(shape),
-                resultSchema.createNewItemStack(),
-                listOf(vanillaChoice(Material.WATER_BUCKET), choiceOf(*sourceSchemas.toTypedArray()))
+                result,
+                listOf(vanillaChoice(Material.WATER_BUCKET), sourceChoice)
             )
         }
     }

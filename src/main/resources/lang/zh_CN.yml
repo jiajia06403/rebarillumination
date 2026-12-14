@@ -10,6 +10,7 @@ item:
     lore: |-
       <arrow> 看起来容易被燧石敲坏
       <arrow> <insn>潜行 + 右键点击</insn> 切换
+      <arrow> 被<insn>风弹</insn>命中也可切换
 
   illumar_white:
     name: "白色荧石粉"

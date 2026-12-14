@@ -10,6 +10,7 @@ item:
     lore: |-
       <arrow> seem easy to be broken by a flint
       <arrow> <insn>Sneak + Right Click</insn> to toggle
+      <arrow> hit by a <insn>Wind Charge</insn> to toggle
 
   illumar_white:
     name: "White Illumar"

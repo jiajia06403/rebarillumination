@@ -25,7 +25,13 @@ object RebarIlluminationGuide {
                 // 无色灯没有荧石粉，对应 item 未注册，?.let 会自然跳过。
                 RebarRegistry.ITEMS[LampKeys.illumarKey(color)]?.createNewItemStack()?.let { illumarPage.addItem(it) }
                 LampShape.entries.forEach { shape ->
-                    RebarRegistry.ITEMS[shape.blockKey(color)]?.createNewItemStack()?.let { shapePages[shape]?.addItem(it) }
+                    val stack = if (LampVariants.isMerged(shape)) {
+                        // 合并形状：仍逐色展示，但每色是同一物品 key + 不同 PDC 的变体 stack。
+                        LampVariants.coloredStack(shape, color)
+                    } else {
+                        RebarRegistry.ITEMS[shape.blockKey(color)]?.createNewItemStack()
+                    }
+                    stack?.let { shapePages[shape]?.addItem(it) }
                 }
             }
         }

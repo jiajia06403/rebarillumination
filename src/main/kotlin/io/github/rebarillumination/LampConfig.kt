@@ -45,4 +45,9 @@ object LampConfig {
     val rainbowColorChangeInterval: Int by lazy {
         section().get("rainbow-color-change-interval", ConfigAdapter.INTEGER, 10).coerceAtLeast(1)
     }
+
+    /** 风弹（含旋风人风弹）命中灯具时是否切换开关。默认 true。 */
+    val windChargeToggle: Boolean by lazy {
+        section().get("wind-charge-toggle", ConfigAdapter.BOOLEAN, true)
+    }
 }
