@@ -5,26 +5,16 @@ import io.github.pylonmc.rebar.guide.pages.base.SimpleStaticGuidePage
 import io.github.pylonmc.rebar.registry.RebarRegistry
 import io.github.rebarillumination.util.LampColor
 import org.bukkit.Material
-import org.bukkit.NamespacedKey
 
 object RebarIlluminationGuide {
 
-    private val illuminationRoot = SimpleStaticGuidePage(NamespacedKey(RebarIlluminationAddon.instance, "illumination"))
-    private val lampsPage = SimpleStaticGuidePage(NamespacedKey(RebarIlluminationAddon.instance, "illumination_lamps"))
-    private val pillarLampsPage = SimpleStaticGuidePage(NamespacedKey(RebarIlluminationAddon.instance, "illumination_pillar_lamps"))
-    private val barLampsPage = SimpleStaticGuidePage(NamespacedKey(RebarIlluminationAddon.instance, "illumination_bar_lamps"))
-    private val sphereLampsPage = SimpleStaticGuidePage(NamespacedKey(RebarIlluminationAddon.instance, "illumination_sphere_lamps"))
-    private val wallLampsPage = SimpleStaticGuidePage(NamespacedKey(RebarIlluminationAddon.instance, "illumination_patch_lamps"))
-    private val illumarPage = SimpleStaticGuidePage(NamespacedKey(RebarIlluminationAddon.instance, "illumination_illumar"))
+    private val illuminationRoot = SimpleStaticGuidePage(LampKeys.ROOT)
 
-    /** 形状 -> 其所在的指南页。 */
-    private val shapePages = mapOf(
-        LampShape.LAMP to lampsPage,
-        LampShape.PILLAR to pillarLampsPage,
-        LampShape.BAR to barLampsPage,
-        LampShape.SPHERE to sphereLampsPage,
-        LampShape.PATCH to wallLampsPage
-    )
+    private val illumarPage = SimpleStaticGuidePage(LampKeys.ILLUMAR_GUIDE_PAGE)
+
+    /** 形状 -> 其所在的指南页（页 key 由 [LampKeys.guidePageKey] 统一生成）。 */
+    private val shapePages: Map<LampShape, SimpleStaticGuidePage> =
+        LampShape.entries.associateWith { SimpleStaticGuidePage(LampKeys.guidePageKey(it)) }
 
     fun initialize() {
         val standardColors = LampColor.entries.filter { it != LampColor.RAINBOW && it != LampColor.COLORLESS }
@@ -41,11 +31,11 @@ object RebarIlluminationGuide {
         }
 
         illuminationRoot.addPage(Material.GLOWSTONE_DUST, illumarPage)
-        illuminationRoot.addPage(Material.SEA_LANTERN, lampsPage)
-        illuminationRoot.addPage(Material.END_ROD, pillarLampsPage)
-        illuminationRoot.addPage(Material.END_ROD, barLampsPage)
-        illuminationRoot.addPage(Material.LANTERN, sphereLampsPage)
-        illuminationRoot.addPage(Material.TORCH, wallLampsPage)
+        illuminationRoot.addPage(Material.SEA_LANTERN, shapePages.getValue(LampShape.LAMP))
+        illuminationRoot.addPage(Material.END_ROD, shapePages.getValue(LampShape.PILLAR))
+        illuminationRoot.addPage(Material.END_ROD, shapePages.getValue(LampShape.BAR))
+        illuminationRoot.addPage(Material.LANTERN, shapePages.getValue(LampShape.SPHERE))
+        illuminationRoot.addPage(Material.TORCH, shapePages.getValue(LampShape.PATCH))
 
         RebarGuide.rootPage.addPage(Material.GLOWSTONE, illuminationRoot)
     }

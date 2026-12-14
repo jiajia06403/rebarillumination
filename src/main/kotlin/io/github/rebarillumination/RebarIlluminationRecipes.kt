@@ -180,10 +180,7 @@ object RebarIlluminationRecipes {
                 if (sourceSchemas.size != RECOLOR_SOURCES.size - 1) continue
 
                 registerShapeless(
-                    NamespacedKey(
-                        RebarIlluminationAddon.instance,
-                        "recolor_${shape.blockKeyPrefix}_${target.name.lowercase()}"
-                    ),
+                    LampKeys.recolorRecipeKey(shape, target),
                     resultSchema.createNewItemStack(),
                     listOf(choiceOf(illumarSchema), choiceOf(*sourceSchemas.toTypedArray()))
                 )
@@ -204,7 +201,7 @@ object RebarIlluminationRecipes {
             if (sourceSchemas.size != WASHABLE_SOURCES.size) return@forEach
 
             registerShapeless(
-                NamespacedKey(RebarIlluminationAddon.instance, "wash_${shape.blockKeyPrefix}"),
+                LampKeys.washRecipeKey(shape),
                 resultSchema.createNewItemStack(),
                 listOf(vanillaChoice(Material.WATER_BUCKET), choiceOf(*sourceSchemas.toTypedArray()))
             )

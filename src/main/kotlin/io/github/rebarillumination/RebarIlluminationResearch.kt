@@ -24,7 +24,7 @@ object RebarIlluminationResearch {
         unlocks.add(LampKeys.illumarKey(LampColor.RAINBOW))
         LampShape.entries.forEach { shape -> unlocks.add(shape.blockKey(LampColor.RAINBOW)) }
 
-        val researchKey = NamespacedKey(RebarIlluminationAddon.instance, "illumination")
+        val researchKey = LampKeys.ROOT
         val icon = ItemStackBuilder.rebar(Material.GLOWSTONE_DUST, researchKey).build()
 
         val research = Research(

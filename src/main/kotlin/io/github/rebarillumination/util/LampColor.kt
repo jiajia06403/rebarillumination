@@ -1,5 +1,6 @@
 package io.github.rebarillumination.util
 
+import org.bukkit.Bukkit
 import org.bukkit.Material
 
 enum class LampColor(
@@ -30,10 +31,17 @@ enum class LampColor(
         /**
          * 依据颜色名（忽略大小写，例如 `"white"` / `"RAINBOW"`）查找对应枚举。
          * 找不到时回退到 [WHITE]——历史上用于解析方块注册 key，找不到通常意味着 key 异常，
-         * 保留回退以免加载旧存档时崩溃。
+         * 保留回退以免加载旧存档时崩溃，但会打 WARN，避免「未知 key 静默变白灯」难以排查。
          */
         fun fromName(name: String): LampColor {
-            return entries.find { it.name.equals(name, ignoreCase = true) } ?: WHITE
+            val color = entries.find { it.name.equals(name, ignoreCase = true) }
+            if (color != null) return color
+
+            // 用 Bukkit 全局 logger：本方法可能在插件 onEnable 之前被调用，取插件实例不安全。
+            Bukkit.getLogger().warning(
+                "[RebarIllumination] 无法识别的颜色名 \"$name\"，已回退为 $WHITE（旧存档或方块 key 被改动？）"
+            )
+            return WHITE
         }
     }
 }

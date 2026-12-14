@@ -142,5 +142,28 @@ object LampKeys {
     /** 插件配置根节 `config.yml` 中的键。 */
     val CONFIG_KEY: NamespacedKey by lazy { key("decoration_lamp") }
 
+    // ---- 指南页 / 研究 key ----
+
+    /**
+     * 顶层 `illumination`：指南根页与研究节点共用同名 key。
+     * 两者分属 Guide / Research 两个注册表，同名不会冲突。
+     */
+    val ROOT: NamespacedKey by lazy { key("illumination") }
+
+    /** 荧石粉指南页。 */
+    val ILLUMAR_GUIDE_PAGE: NamespacedKey by lazy { key("illumination_illumar") }
+
+    /** 某形状的指南页 key（`illumination_<前缀>s`，如 `illumination_pillar_lamps`）。仅在初始化时调用。 */
+    fun guidePageKey(shape: LampShape): NamespacedKey = key("illumination_${shape.blockKeyPrefix}s")
+
+    // ---- 配方 key ----
+
+    /** 改色配方 key：每形状 × 每目标色一条。 */
+    fun recolorRecipeKey(shape: LampShape, target: LampColor): NamespacedKey =
+        key("recolor_${shape.blockKeyPrefix}_${target.name.lowercase()}")
+
+    /** 洗白配方 key：每形状一条。 */
+    fun washRecipeKey(shape: LampShape): NamespacedKey = key("wash_${shape.blockKeyPrefix}")
+
     private fun key(name: String): NamespacedKey = NamespacedKey(RebarIlluminationAddon.instance, name)
 }
