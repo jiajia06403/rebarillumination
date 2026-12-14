@@ -18,7 +18,7 @@ object RebarIlluminationBlocks {
                 } else {
                     Material.STRUCTURE_VOID
                 }
-                RebarBlock.register(shape.blockKey(color), material, shape.blockClass.java)
+                RebarBlock.register(shape.blockClass.java, material, shape.blockKey(color))
             }
         }
     }

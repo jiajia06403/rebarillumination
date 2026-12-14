@@ -23,7 +23,7 @@ object RebarIlluminationItems {
                         .set(DataComponentTypes.ITEM_MODEL, color.stainedGlassMaterial.key)
                         .build()
                 }
-                RebarItem.register(shape.itemClass.java, template, key)
+                RebarItem.register(shape.itemClass.java, template).withBlock(key)
             }
         }
 
@@ -31,7 +31,8 @@ object RebarIlluminationItems {
         LampColor.entries.filter { it.hasIllumar }.forEach { color ->
             val illumarKey = LampKeys.illumarKey(color)
             val illumarTemplate = ItemStackBuilder.rebar(color.dyeMaterial, illumarKey).build()
-            RebarItem.register(IllumarItem::class.java, illumarTemplate, illumarKey)
+            // 荧石粉不放置方块，无需 withBlock。
+            RebarItem.register(IllumarItem::class.java, illumarTemplate)
         }
     }
 }
