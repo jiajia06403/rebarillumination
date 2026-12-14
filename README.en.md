@@ -16,10 +16,14 @@ Rebar Illumination is an addon for the Rebar framework that provides a rich colo
 
 ### ✨ Features
 
-- **5 Lamp Types**: Block Lamps, Pillar Lamps, Sphere Lamps, Wall Lamps, Bar Lamps
-- **16 Colors**: Supports all 16 Minecraft dye colors
-- **Interactive Control**: Sneak + Right Click to toggle lamp state
-- **Faulty Mode**: Lamps can enter a random blinking state
+- **5 Lamp Types**: Block Lamps, Pillar Lamps, Bar Lamps, Sphere Lamps, Patch Lamps
+- **18 Appearances**: 16 dye colors + Rainbow Lamp + Colorless Lamp
+- **Swappable Cores**: 23 core blocks + an empty shell state; newly crafted lamps have no core and can be cored, recored, or uncored at any time
+- **Interactive Control**: Sneak + Right Click to toggle lamp state; Wind Charges hitting a lamp also toggle it
+- **Faulty Mode**: Random blinking state, triggered manually or occurring naturally by chance
+- **Rainbow Lamp**: Cycles through colors in spectral order
+- **Guide Recipe Pages**: Browse lamps by shape in the Rebar Guide and open a text-based recipe page tailored to each shape
+- **Optional Resource Pack Icons**: A generator script in the repo builds 3D item icons for lamps and Illumar (purely optional)
 - **Note**: Lamps are **decorative lighting** and do not emit real light; the vanilla light engine only has light levels and does not support colored light. A client-side shader pack can make lamps *visually* glow, but this does not affect ambient light levels. [LambDynamicLights](https://modrinth.com/mod/lambdynamiclights) (LDL) is likewise a **client-side mod**: it only lights up held/dropped luminous items and burning entities, so placed lamps usually will **not** glow from it. To actually light up the surroundings, a protocol-based server-side dynamic light solution is required.
 
 ### 📦 Installation
@@ -28,17 +32,63 @@ Rebar Illumination is an addon for the Rebar framework that provides a rich colo
 2. Place `RebarIllumination.jar` in your server's `plugins` directory
 3. Restart your server
 
+### 🧪 Available Cores (23)
+
+| Group | Core Blocks |
+|---|---|
+| Light-emitting blocks (10) | Sea Lantern, Glowstone, Jack o'Lantern, Ochre Froglight, Pearlescent Froglight, Verdant Froglight, Shroomlight, Block of Redstone, Block of Lapis Lazuli, Block of Emerald |
+| Copper Bulb family (8) | Copper Bulb, Exposed Copper Bulb, Weathered Copper Bulb, Oxidized Copper Bulb, and the waxed variant of each of the 4 |
+| Others (5) | Redstone Lamp, Crying Obsidian, Magma Block, Block of Amethyst, Sculk |
+
+The core determines the block shown inside the lamp when lit / unlit (for example, Redstone Lamp and Copper Bulbs use the same block with `lit=false` for the unlit state); faulty lamps always show a Block of Redstone. A lamp without a core is only an empty shell.
+
 ### 🎮 Usage
 
-- **Place**: Synthesize a lamp by first crafting the required Illum Lamp
-- **Recolor Lamps**: Craft any lamp (including rainbow) with an Illumar of another color (shapeless) to change its color
-- **Wash to Colorless**: Craft a colored lamp with a Water Bucket (shapeless) to strip its color; the empty bucket is returned
-- **Toggle Lamp State**: Sneak + Right-click on a placed lamp
-- **Fix Faulty Mode**: Right-click a faulty lamp with same-colored Illumar
+- **Craft Illumar**: 8 Glowstone Dust surrounding any Dye (shaped recipe) yields 8 Illumar of that color; combining Red, Orange, Yellow, Green, Cyan, Blue and Purple Illumar (shapeless) yields Rainbow Illumar
+- **Craft Lamps**: Follow the shape pattern using Illumar + any metal nugget (Iron / Gold / Copper Nugget); the Illumar color sets the lamp color, or use Glowstone Dust instead to get a Colorless Lamp
+  - The result is an **empty lamp shell** with no core; install a core yourself
+- **Install / Swap Cores**
+  - Right-click a placed lamp while holding any core block
+  - Or craft a lamp with any core block (shapeless)
+  - The old core is returned as a block item; an empty shell has nothing to return
+- **Remove Core**: Place a cored lamp alone in a crafting grid to get the same-colored empty shell and get the core block back
+- **Recolor Lamps**: Craft any lamp (including Rainbow) with another color's Illumar (shapeless) to change its color while **keeping its core**; same color does nothing
+- **Wash to Colorless**: Craft a colored lamp with a Water Bucket (shapeless) to strip its color while keeping its core; the empty bucket is returned
+- **Toggle Lamp State**: Sneak + Right-click on a placed lamp, or hit it with a Wind Charge (player or Breeze)
+- **Trigger Faulty Mode**: Right-click a placed lamp with Flint
+- **Fix Faulty Mode**: Right-click a faulty lamp with same-colored Illumar, or right-click empty-handed for a chance to fix it
+- **Recipe Pages**: In the Rebar Guide's "Illumination" category, browse lamps by shape; left-click a lamp to open the text recipe page for that shape (crafting patterns, core install/swap, recolor, wash, core removal)
 
 ### 📝 Configuration
 
-Plugin configuration files are located in `plugins/Rebar/settings/rebarillumination/`.
+Plugin configuration files are located in `plugins/Rebar/settings/rebarillumination/`. Available options (defaults as shipped in `decoration_lamp.yml`):
+
+| Option | Default | Description |
+|---|---|---|
+| `lamp-fault-tick-interval` | `1` | Tick interval for fault checks (also the shared lamp tick interval), min 1 |
+| `fault-chance` | `0.05` | Chance per fault check to trigger a spontaneous fault (0–1) |
+| `min-fault-duration` | `2` | Minimum fault duration (in checks) |
+| `max-fault-duration` | `10` | Maximum fault duration (in checks) |
+| `right-click-fix-chance` | `0.05` | Chance an empty-hand right-click instantly fixes a faulty lamp (0–1) |
+| `rainbow-color-change-interval` | `10` | Rainbow lamp color change interval (ticks) |
+| `wind-charge-toggle` | `true` | Whether Wind Charges toggle lamps when hitting them |
+
+Configuration is read at startup; restart or reload the server after changes.
+
+### 🎨 Optional Resource Pack
+
+`assets/generate_item_resource_pack.py` generates an item icon resource pack (requires Pillow):
+
+```bash
+python assets/generate_item_resource_pack.py
+# Output: assets/build/RebarIlluminationIcons.zip
+```
+
+The pack distinguishes cored / empty shells and the rainbow state, overrides Illumar icons, and makes guide navigation icons show the matching lamp shape. Without the pack, icons fall back to vanilla items and all functionality still works.
+
+### 🔄 Legacy Compatibility
+
+Legacy per-color lamp items and blocks remain registered; old items are migrated to the new format when players join, open containers, or pick them up, and old blocks transition smoothly on read and drop. No manual action required.
 
 ### 📜 License
 
