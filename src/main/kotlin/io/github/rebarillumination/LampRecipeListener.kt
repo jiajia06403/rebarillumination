@@ -1,0 +1,137 @@
+package io.github.rebarillumination
+
+import io.github.pylonmc.rebar.item.RebarItemSchema
+import io.github.rebarillumination.util.LampColor
+import io.github.rebarillumination.util.LampCore
+import org.bukkit.Keyed
+import org.bukkit.entity.Player
+import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
+import org.bukkit.event.Listener
+import org.bukkit.event.inventory.CraftItemEvent
+import org.bukkit.event.inventory.PrepareItemCraftEvent
+import org.bukkit.inventory.ItemStack
+
+/**
+ * 改色 / 洗白 / 换灯芯配方的动态结果与旧灯芯返还。
+ *
+ * 背景：原版合成结果是一个固定 stack，而这三类配方都需要「保留输入灯的另一个属性」：
+ *  - 改色：保留灯芯，只换颜色；
+ *  - 洗白：保留灯芯，颜色变无色；
+ *  - 换灯芯：保留颜色，只换灯芯。
+ * 因此配方只负责「按类型匹配原料」（见 [RebarIlluminationRecipes.lampSourceChoiceOf]），
+ * 真正结果在 [onPrepareCraft] 里按矩阵中实际灯 stack 的颜色 / 灯芯重算。
+ *
+ * 旧灯芯返还：原版水桶返还空桶由 `BucketItem` 硬编码、且返还物固定，Paper 也未暴露合成返还组件
+ * （只有作用于「使用」的 `USE_REMAINDER`），无法直接复用；且旧灯芯随灯而变，必须按 stack 计算。
+ * 故在 [onCraft] 合成后把旧灯芯方块放进玩家背包（放不下则掉落），效果与水桶返还一致。
+ */
+object LampRecipeListener : Listener {
+
+    private const val NS = "rebarillumination"
+
+    /** Rebar 为每条配方自动注册的 dummy 配方前缀。 */
+    private const val DUMMY_PREFIX = "internal_dummy_"
+
+    private val mergedKeyToShape: Map<org.bukkit.NamespacedKey, LampShape> by lazy {
+        LampShape.entries.associateBy { LampVariants.mergedKey(it) }
+    }
+
+    /**
+     * Rebar 在本事件 `LOWEST` 阶段已把结果设为配方自身结果（或置空表示未研究 / 不匹配）。
+     * 这里在 `HIGHEST` 覆盖为按输入灯重算的变体 stack；结果为 null 时不动，避免绕过研究校验。
+     */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    fun onPrepareCraft(event: PrepareItemCraftEvent) {
+        val rawKey = normalizeKey(event.recipe as? Keyed) ?: return
+        if (rawKey.namespace != NS) return
+
+        val inventory = event.inventory
+        if (inventory.result == null) return
+
+        val lamp = inventory.matrix.firstOrNull { LampVariants.isVariantStack(it) } ?: return
+        val (color, core) = LampVariants.variantOf(lamp) ?: return
+        val shape = shapeOf(lamp) ?: return
+
+        // 同属性等于「无变化」时把结果置空，避免玩家白白消耗原料（改色前的实现靠「排除同色原料」达到同样效果）。
+        val newResult: ItemStack? = when {
+            rawKey.key.startsWith("recolor_") -> {
+                val target = parseColor(rawKey.key) ?: return
+                if (target == color) null else LampVariants.variantStack(shape, target, core)
+            }
+            rawKey.key.startsWith("wash_") -> {
+                if (color == LampColor.COLORLESS) null
+                else LampVariants.variantStack(shape, LampColor.COLORLESS, core)
+            }
+            rawKey.key.startsWith("recore_") -> {
+                val target = parseCore(rawKey.key) ?: return
+                if (target == core) null else LampVariants.variantStack(shape, color, target)
+            }
+            else -> return
+        }
+
+        inventory.result = newResult
+    }
+
+    /**
+     * 换灯芯不允许 shift 批量合成。
+     *
+     * shift 点击一次事件可能对应多次产出，而「旧灯芯返还」必须按次数逐份给，
+     * 无法在单次事件里准确算份数；故在原料被消耗前取消，改成逐次点击。
+     * 放在 `HIGHEST`（早于 [onCraft] 的 `MONITOR`），被取消后 [onCraft] 因 `ignoreCancelled` 不再返还。
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onCraftPre(event: CraftItemEvent) {
+        val rawKey = normalizeKey(event.recipe as? Keyed) ?: return
+        if (rawKey.namespace != NS || !rawKey.key.startsWith("recore_")) return
+        if (event.isShiftClick) event.isCancelled = true
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onCraft(event: CraftItemEvent) {
+        val rawKey = normalizeKey(event.recipe as? Keyed) ?: return
+        if (rawKey.namespace != NS || !rawKey.key.startsWith("recore_")) return
+
+        val player = event.whoClicked as? Player ?: return
+        val lamp = event.inventory.matrix.firstOrNull { LampVariants.isVariantStack(it) } ?: return
+        val oldCore = LampVariants.variantOf(lamp)?.second ?: return
+
+        // 旧灯芯以方块物品形式返还；与原版水桶一致，合成后直接进背包，放不下则掉在脚下。
+        val returned = ItemStack(oldCore.recipeMaterial)
+        val leftovers = player.inventory.addItem(returned)
+        leftovers.values.forEach { over -> player.world.dropItem(player.location, over) }
+    }
+
+    /**
+     * 归一化配方 key。
+     *
+     * Rebar 为每条配方额外注册一个 `internal_dummy_<key>` 的 dummy 配方（MaterialChoice 宽匹配），
+     * 原版先匹配到 dummy，再由 Rebar 校正；`PrepareItemCraftEvent.recipe` 多数情况下是 dummy。
+     * 去掉前缀后才是我们注册的 `recolor_*` / `wash_*` / `recore_*`。
+     */
+    private fun normalizeKey(keyed: Keyed?): org.bukkit.NamespacedKey? {
+        val key = keyed?.key ?: return null
+        val raw = key.key.removePrefix(DUMMY_PREFIX)
+        return if (raw == key.key) key else org.bukkit.NamespacedKey(key.namespace, raw)
+    }
+
+    private fun shapeOf(stack: ItemStack): LampShape? =
+        RebarItemSchema.fromStack(stack)?.key?.let { mergedKeyToShape[it] }
+
+    /**
+     * 从 `recolor_<任何形状>_<color>` 解析目标颜色。
+     *
+     * 不依赖输入灯的形状：dummy 配方按材质匹配，`event.recipe` 可能是另一形状的同目标配方，
+     * 故按「最长颜色名后缀」匹配（如 `light_blue` 优先于 `blue`）。
+     */
+    private fun parseColor(recipeKey: String): LampColor? =
+        LampColor.entries
+            .sortedByDescending { it.name.length }
+            .firstOrNull { recipeKey.endsWith("_${it.name.lowercase()}") }
+
+    /** 从 `recore_<任何形状>_<core>` 解析目标灯芯（同样按最长名后缀匹配）。 */
+    private fun parseCore(recipeKey: String): LampCore? =
+        LampCore.entries
+            .sortedByDescending { it.name.length }
+            .firstOrNull { recipeKey.endsWith("_${it.name.lowercase()}") }
+}

@@ -5,13 +5,11 @@ import io.github.pylonmc.rebar.entity.display.ItemDisplayBuilder
 import io.github.pylonmc.rebar.entity.display.transform.TransformBuilder
 import io.github.rebarillumination.LampKeys
 import io.github.rebarillumination.LampShape
-import org.bukkit.Material
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataContainer
 import org.bukkit.persistence.PersistentDataType
-import org.joml.Matrix4f
 import org.joml.Vector3f
 
 /**
@@ -50,45 +48,47 @@ class BarLampBlock(
     }
 
     override fun spawnDisplayEntities() {
-        val loc = getDisplayEntityLocation()
-        val (shellTransform, lightTransform) = when (facing) {
-            BlockFace.NORTH -> createHorizontalTransform(0.0, 0.0)
-            BlockFace.SOUTH -> createHorizontalTransform(0.0, Math.PI)
-            BlockFace.EAST -> createHorizontalTransform(0.0, Math.PI / 2)
-            BlockFace.WEST -> createHorizontalTransform(0.0, -Math.PI / 2)
-            BlockFace.UP, BlockFace.DOWN -> createVerticalTransform(horizontalFacing)
-            else -> createHorizontalTransform(0.0, 0.0)
-        }
-
         addEntity(ENTITY_SHELL, ItemDisplayBuilder()
             .itemStack(ItemStack(lampColor.stainedGlassMaterial))
-            .transformation(shellTransform)
-            .build(loc))
+            .transformation(createTransforms().first.buildForItemDisplay())
+            .build(getDisplayEntityLocation()))
 
-        addEntity(ENTITY_LIGHT, ItemDisplayBuilder()
-            .itemStack(ItemStack(if (isLit) Material.SEA_LANTERN else Material.NETHERITE_BLOCK))
-            .transformation(lightTransform)
-            .build(loc))
+        spawnLightDisplay()
+    }
+
+    /** 灯芯沿用与外壳相同的朝向，只是尺寸更细。 */
+    override fun createLightTransform(): TransformBuilder = createTransforms().second
+
+    /**
+     * 外壳 / 灯芯的几何变换（未 build）。
+     *
+     * 两者只有比例不同，共用同一套朝向推导，避免朝向逻辑写两遍而漂移。
+     */
+    private fun createTransforms(): Pair<TransformBuilder, TransformBuilder> = when (facing) {
+        BlockFace.NORTH -> horizontalTransforms(0.0, 0.0)
+        BlockFace.SOUTH -> horizontalTransforms(0.0, Math.PI)
+        BlockFace.EAST -> horizontalTransforms(0.0, Math.PI / 2)
+        BlockFace.WEST -> horizontalTransforms(0.0, -Math.PI / 2)
+        BlockFace.UP, BlockFace.DOWN -> verticalTransforms(horizontalFacing)
+        else -> horizontalTransforms(0.0, 0.0)
     }
 
     /** 水平放置（NORTH/SOUTH/EAST/WEST）：柱体竖直，以 yaw 旋转控制水平朝向。 */
-    private fun createHorizontalTransform(pitch: Double, yaw: Double): Pair<Matrix4f, Matrix4f> {
+    private fun horizontalTransforms(pitch: Double, yaw: Double): Pair<TransformBuilder, TransformBuilder> {
         val thickness = shellThickness.toFloat()
         val shellTransform = TransformBuilder()
             .rotate(pitch, yaw, 0.0)
             .scale(thickness, 0.801f, thickness)
-            .buildForItemDisplay()
 
         val lightTransform = TransformBuilder()
             .rotate(pitch, yaw, 0.0)
             .scale(0.12f, 0.6f, 0.12f)
-            .buildForItemDisplay()
 
         return Pair(shellTransform, lightTransform)
     }
 
     /** 竖直放置（UP/DOWN）：柱体水平，使用 lookAlong 指向 [horizontalFacing] 方向。 */
-    private fun createVerticalTransform(horizontalFacing: BlockFace): Pair<Matrix4f, Matrix4f> {
+    private fun verticalTransforms(horizontalFacing: BlockFace): Pair<TransformBuilder, TransformBuilder> {
         val direction = when (horizontalFacing) {
             BlockFace.NORTH -> Vector3f(0f, 0f, 1f)
             BlockFace.SOUTH -> Vector3f(0f, 0f, -1f)
@@ -101,12 +101,10 @@ class BarLampBlock(
         val shellTransform = TransformBuilder()
             .lookAlong(direction)
             .scale(thickness, thickness, 0.801f)
-            .buildForItemDisplay()
 
         val lightTransform = TransformBuilder()
             .lookAlong(direction)
             .scale(0.12f, 0.12f, 0.6f)
-            .buildForItemDisplay()
 
         return Pair(shellTransform, lightTransform)
     }

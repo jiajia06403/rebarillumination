@@ -32,6 +32,8 @@ class RebarIlluminationAddon : JavaPlugin(), RebarAddon {
         instance = this
         registerWithRebar()
         server.pluginManager.registerEvents(LampProjectileListener, this)
+        server.pluginManager.registerEvents(LampRecipeListener, this)
+        server.pluginManager.registerEvents(LampMigration, this)
 
         RebarIlluminationItems.initialize()
         RebarIlluminationBlocks.initialize()

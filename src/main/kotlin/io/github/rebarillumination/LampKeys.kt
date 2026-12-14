@@ -13,6 +13,7 @@ import io.github.rebarillumination.item.PatchLampItem
 import io.github.rebarillumination.item.PillarLampItem
 import io.github.rebarillumination.item.SphereLampItem
 import io.github.rebarillumination.util.LampColor
+import io.github.rebarillumination.util.LampCore
 import kotlin.reflect.KClass
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
@@ -146,6 +147,13 @@ object LampKeys {
      */
     val LAMP_COLOR: NamespacedKey by lazy { key("lamp_color") }
 
+    /**
+     * 灯具「灯芯」类型，存于【物品 / 方块】PDC（字符串，取 [io.github.rebarillumination.util.LampCore.name]）。
+     *
+     * 与 [LAMP_COLOR] 同款机制：同一形状共用一个物品 key，灯芯只改变展示实体方块与 lore。
+     */
+    val LAMP_CORE: NamespacedKey by lazy { key("lamp_core") }
+
     /** 插件配置根节 `config.yml` 中的键。 */
     val CONFIG_KEY: NamespacedKey by lazy { key("decoration_lamp") }
 
@@ -177,6 +185,10 @@ object LampKeys {
 
     /** 洗白配方 key：每形状一条。 */
     fun washRecipeKey(shape: LampShape): NamespacedKey = key("wash_${shape.blockKeyPrefix}")
+
+    /** 换灯芯配方 key：每形状 × 每目标灯芯一条。 */
+    fun recoreRecipeKey(shape: LampShape, core: LampCore): NamespacedKey =
+        key("recore_${shape.blockKeyPrefix}_${core.name.lowercase()}")
 
     private fun key(name: String): NamespacedKey = NamespacedKey(RebarIlluminationAddon.instance, name)
 }

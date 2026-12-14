@@ -11,6 +11,21 @@ item:
       <arrow> seem easy to be broken by a flint
       <arrow> <insn>Sneak + Right Click</insn> to toggle
       <arrow> hit by a <insn>Wind Charge</insn> to toggle
+    core_prefix: "<arrow> Core: "
+
+  # After merging, each shape has a single item key; this is its generic name
+  # (Rebar requires the name key to be item.<key>.name). The guide, drops and
+  # crafting results still show the per-colour names (item.<shape>_<colour>.name).
+  lamp:
+    name: "Block Lamp"
+  pillar_lamp:
+    name: "Pillar Lamp"
+  bar_lamp:
+    name: "Bar Lamp"
+  sphere_lamp:
+    name: "Sphere Lamp"
+  patch_lamp:
+    name: "Patch Lamp"
 
   illumar_white:
     name: "White Illumar"
@@ -237,6 +252,7 @@ message:
     state_on: "<#f9e981>Lit"
     state_off: "<gray>Off"
     faulty_mode: "<red>Faulty"
+    core_faulty: "<red>Cannot swap core while faulty"
 
 guide:
   page:

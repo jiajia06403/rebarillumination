@@ -3,6 +3,7 @@ package io.github.rebarillumination
 import io.github.pylonmc.rebar.content.guide.RebarGuide
 import io.github.pylonmc.rebar.guide.pages.base.SimpleStaticGuidePage
 import io.github.pylonmc.rebar.registry.RebarRegistry
+import io.github.rebarillumination.guide.LampVariantButton
 import io.github.rebarillumination.util.LampColor
 import org.bukkit.Material
 
@@ -25,13 +26,11 @@ object RebarIlluminationGuide {
                 // 无色灯没有荧石粉，对应 item 未注册，?.let 会自然跳过。
                 RebarRegistry.ITEMS[LampKeys.illumarKey(color)]?.createNewItemStack()?.let { illumarPage.addItem(it) }
                 LampShape.entries.forEach { shape ->
-                    val stack = if (LampVariants.isMerged(shape)) {
-                        // 合并形状：仍逐色展示，但每色是同一物品 key + 不同 PDC 的变体 stack。
-                        LampVariants.coloredStack(shape, color)
-                    } else {
-                        RebarRegistry.ITEMS[shape.blockKey(color)]?.createNewItemStack()
+                    // 逐色展示：同一物品 key + 不同 PDC 的变体 stack。
+                    // 用自定义按钮而非 addItem，避免 Rebar 取物时丢弃 PDC（拿到白色模板）。
+                    LampVariants.variantStack(shape, color)?.let { stack ->
+                        shapePages[shape]?.addButton(LampVariantButton(stack))
                     }
-                    stack?.let { shapePages[shape]?.addItem(it) }
                 }
             }
         }

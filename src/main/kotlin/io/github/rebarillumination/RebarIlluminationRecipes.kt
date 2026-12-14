@@ -10,6 +10,7 @@ import io.github.pylonmc.rebar.recipe.vanilla.ShapedRebarRecipe
 import io.github.pylonmc.rebar.recipe.vanilla.ShapelessRebarRecipe
 import io.github.pylonmc.rebar.registry.RebarRegistry
 import io.github.rebarillumination.util.LampColor
+import io.github.rebarillumination.util.LampCore
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
 import org.bukkit.inventory.ItemStack
@@ -23,14 +24,13 @@ object RebarIlluminationRecipes {
     /** 改色目标色 = 除无色外的全部颜色（16 标准色 + 彩虹），同时决定所需荧石粉的颜色。 */
     private val RECOLOR_TARGETS = LampColor.entries.filter { it != LampColor.COLORLESS }
 
-    /** 改色原料 = 全部 18 种灯物品（含彩虹与无色），使用时按目标色排除同色。 */
-    private val RECOLOR_SOURCES = LampColor.entries
-
-    /** 可被水桶洗白的灯 = 16 标准色 + 彩虹（无色灯本身已是无色）。 */
-    private val WASHABLE_SOURCES = RECOLOR_TARGETS
-
     /** 已注册的灯形状配方条数，仅用于启动日志自检（应为 Σ 形状图案数 × 颜色数 = 108）。 */
     private var registeredShapeRecipes = 0
+
+    /** 改色 / 洗白 / 换灯芯配方条数，启动日志自检用（预期 85 / 5 / 80）。 */
+    private var recolorRecipes = 0
+    private var washRecipes = 0
+    private var recoreRecipes = 0
 
     fun initialize() {
         // 注册荧石粉配方（不含彩虹；无色没有荧石粉）。
@@ -51,7 +51,14 @@ object RebarIlluminationRecipes {
         // 洗白：有色灯 + 水桶 → 无色灯（空桶由原版 craftRemainder 自动返还）。
         registerWashRecipes()
 
-        RebarIlluminationAddon.instance.logger.info("已注册 $registeredShapeRecipes 条灯具合成配方")
+        // 换灯芯：灯 + 新灯芯方块 → 同色灯（新灯芯），旧灯芯合成后由事件返还。
+        registerRecoreRecipes()
+
+        RebarIlluminationAddon.instance.logger.info(
+            "已注册 $registeredShapeRecipes 条灯具合成配方" +
+                "（改色 $recolorRecipes / 洗白 $washRecipes / 换灯芯 $recoreRecipes，" +
+                "可选灯芯 ${LampCore.entries.size} 种）"
+        )
     }
 
     private fun registerIllumarRecipe(color: LampColor) {
@@ -133,28 +140,22 @@ object RebarIlluminationRecipes {
     }
 
     /**
-     * 某形状某颜色的「产物物品」。
+     * 某形状某颜色的「产物物品」（默认灯芯）。
      *
-     * 合并形状没有 `sphere_lamp_<color>` 物品 key（只有 `sphere_lamp`），故走 [LampVariants.coloredStack]
-     * 现场构造带色 stack；其余形状沿用 schema 模板。
+     * 合并后没有 `sphere_lamp_<color>` 物品 key，故走 [LampVariants.variantStack] 现场构造变体 stack。
      */
     private fun lampResultOf(shape: LampShape, color: LampColor): ItemStack? =
-        if (LampVariants.isMerged(shape)) LampVariants.coloredStack(shape, color)
-        else RebarRegistry.ITEMS[shape.blockKey(color)]?.createNewItemStack()
+        LampVariants.variantStack(shape, color)
 
     /**
-     * 某形状若干颜色灯的「原料选择器」。
+     * 某形状灯的「原料选择器」。
      *
-     * 合并形状用 [LampVariants.choiceForColors] 按组件精确区分颜色；其余形状仍按 schema 模糊匹配
-     * （不比较组件，见 [choiceOf]）。
+     * 颜色 / 灯芯都由 PDC 决定，配方原料按物品类型匹配即可（不比较组件）——
+     * 这样任意颜色、任意灯芯的灯都能作为改色 / 洗白 / 换灯芯的原料，
+     * 具体结果由 [LampRecipeListener] 按输入灯的实际颜色与灯芯重算。
      */
-    private fun lampSourceChoiceOf(shape: LampShape, colors: Collection<LampColor>): ItemChoice? =
-        if (LampVariants.isMerged(shape)) {
-            LampVariants.choiceForColors(shape, colors)
-        } else {
-            val schemas = colors.mapNotNull { RebarRegistry.ITEMS[shape.blockKey(it)] }
-            if (schemas.size == colors.size) choiceOf(*schemas.toTypedArray()) else null
-        }
+    private fun lampSourceChoiceOf(shape: LampShape): ItemChoice? =
+        LampVariants.anyVariantChoice(shape)
 
     /** 取得某颜色荧石粉的物品副本（无荧石粉时返回 null）。 */
     private fun illumarItemOf(color: LampColor): ItemStack? {
@@ -197,14 +198,15 @@ object RebarIlluminationRecipes {
                 val illumarSchema = RebarRegistry.ITEMS[LampKeys.illumarKey(target)] ?: continue
                 val result = lampResultOf(shape, target) ?: continue
 
-                // 源 = 除目标色外的全部颜色。合并形状按 PDC 颜色精确匹配，其余按 schema 模糊匹配。
-                val sourceChoice = lampSourceChoiceOf(shape, RECOLOR_SOURCES.filter { it != target }) ?: continue
+                // 源 = 任意颜色 / 灯芯的同类灯（结果颜色由监听器重算，保留灯芯）。
+                val sourceChoice = lampSourceChoiceOf(shape) ?: continue
 
                 registerShapeless(
                     LampKeys.recolorRecipeKey(shape, target),
                     result,
                     listOf(choiceOf(illumarSchema), sourceChoice)
                 )
+                recolorRecipes++
             }
         }
     }
@@ -217,13 +219,37 @@ object RebarIlluminationRecipes {
     private fun registerWashRecipes() {
         LampShape.entries.forEach { shape ->
             val result = lampResultOf(shape, LampColor.COLORLESS) ?: return@forEach
-            val sourceChoice = lampSourceChoiceOf(shape, WASHABLE_SOURCES) ?: return@forEach
+            val sourceChoice = lampSourceChoiceOf(shape) ?: return@forEach
 
             registerShapeless(
                 LampKeys.washRecipeKey(shape),
                 result,
                 listOf(vanillaChoice(Material.WATER_BUCKET), sourceChoice)
             )
+            washRecipes++
+        }
+    }
+
+    /**
+     * 换灯芯配方：任意灯 + 目标灯芯方块 → 同色、目标灯芯的灯。
+     *
+     * 原版合成结果固定，无法表达「保留原颜色」与「返还旧灯芯」，因此：
+     *  - 结果颜色由 [LampRecipeListener] 在 `PrepareItemCraftEvent` 按输入灯重算；
+     *  - 旧灯芯由 [LampRecipeListener] 在 `CraftItemEvent` 合成后返还到背包（等价于水桶返还空桶）。
+     */
+    private fun registerRecoreRecipes() {
+        LampShape.entries.forEach { shape ->
+            val sourceChoice = lampSourceChoiceOf(shape) ?: return@forEach
+            for (core in LampCore.entries) {
+                // 占位结果（白色 + 目标灯芯）；实际颜色由监听器按输入灯覆盖。
+                val result = LampVariants.variantStack(shape, LampColor.WHITE, core) ?: continue
+                registerShapeless(
+                    LampKeys.recoreRecipeKey(shape, core),
+                    result,
+                    listOf(sourceChoice, vanillaChoice(core.recipeMaterial))
+                )
+                recoreRecipes++
+            }
         }
     }
 }

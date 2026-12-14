@@ -11,6 +11,20 @@ item:
       <arrow> 看起来容易被燧石敲坏
       <arrow> <insn>潜行 + 右键点击</insn> 切换
       <arrow> 被<insn>风弹</insn>命中也可切换
+    core_prefix: "<arrow> 灯芯："
+
+  # 合并后每种形状只剩一个物品 key，这里给出它的通用名称（Rebar 要求名称键为 item.<key>.name）。
+  # 指南 / 掉落 / 合成产物仍按颜色显示各自名称（item.<形状>_<颜色>.name）。
+  lamp:
+    name: "方块灯"
+  pillar_lamp:
+    name: "柱状灯"
+  bar_lamp:
+    name: "条状灯"
+  sphere_lamp:
+    name: "球形灯"
+  patch_lamp:
+    name: "贴片灯"
 
   illumar_white:
     name: "白色荧石粉"
@@ -237,6 +251,7 @@ message:
     state_on: "<#f9e981>亮"
     state_off: "<gray>灭"
     faulty_mode: "<red>故障"
+    core_faulty: "<red>故障中无法更换灯芯"
 
 guide:
   page:

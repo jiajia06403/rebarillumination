@@ -4,7 +4,6 @@ import io.github.pylonmc.rebar.block.context.BlockCreateContext
 import io.github.pylonmc.rebar.entity.display.ItemDisplayBuilder
 import io.github.pylonmc.rebar.entity.display.transform.TransformBuilder
 import io.github.rebarillumination.LampShape
-import org.bukkit.Material
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
 import org.bukkit.inventory.ItemStack
@@ -33,7 +32,23 @@ class PillarLampBlock(
     }
 
     override fun spawnDisplayEntities() {
-        val loc = getDisplayEntityLocation()
+        addEntity(ENTITY_SHELL, ItemDisplayBuilder()
+            .itemStack(ItemStack(lampColor.stainedGlassMaterial))
+            .transformation(createTransforms().first.buildForItemDisplay())
+            .build(getDisplayEntityLocation()))
+
+        spawnLightDisplay()
+    }
+
+    /** 灯芯与外壳同向，只是更细更短。 */
+    override fun createLightTransform(): TransformBuilder = createTransforms().second
+
+    /**
+     * 外壳 / 灯芯的几何变换（未 build）。
+     *
+     * 两者只差比例，共用同一套朝向推导，避免朝向逻辑写两遍而漂移。
+     */
+    private fun createTransforms(): Pair<TransformBuilder, TransformBuilder> {
         val shellTransform = TransformBuilder()
         val lightTransform = TransformBuilder()
 
@@ -66,14 +81,6 @@ class PillarLampBlock(
         shellTransform.scale(0.301f, length, 0.301f)
         lightTransform.scale(0.2f, 0.6f, 0.2f)
 
-        addEntity(ENTITY_SHELL, ItemDisplayBuilder()
-            .itemStack(ItemStack(lampColor.stainedGlassMaterial))
-            .transformation(shellTransform.buildForItemDisplay())
-            .build(loc))
-
-        addEntity(ENTITY_LIGHT, ItemDisplayBuilder()
-            .itemStack(ItemStack(if (isLit) Material.SEA_LANTERN else Material.NETHERITE_BLOCK))
-            .transformation(lightTransform.buildForItemDisplay())
-            .build(loc))
+        return Pair(shellTransform, lightTransform)
     }
 }

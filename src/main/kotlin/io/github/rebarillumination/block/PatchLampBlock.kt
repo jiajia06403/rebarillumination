@@ -4,7 +4,6 @@ import io.github.pylonmc.rebar.block.context.BlockCreateContext
 import io.github.pylonmc.rebar.entity.display.ItemDisplayBuilder
 import io.github.pylonmc.rebar.entity.display.transform.TransformBuilder
 import io.github.rebarillumination.LampShape
-import org.bukkit.Material
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
 import org.bukkit.inventory.ItemStack
@@ -50,14 +49,11 @@ class PatchLampBlock(
             .transformation(shellTransform)
             .build(loc))
 
-        val lightTransform = TransformBuilder()
+        spawnLightDisplay()
+    }
+
+    override fun createLightTransform(): TransformBuilder =
+        TransformBuilder()
             .lookAlong(facing)
             .scale(0.3f, 0.3f, 0.1f)
-            .buildForItemDisplay()
-
-        addEntity(ENTITY_LIGHT, ItemDisplayBuilder()
-            .itemStack(ItemStack(if (isLit) Material.SEA_LANTERN else Material.NETHERITE_BLOCK))
-            .transformation(lightTransform)
-            .build(loc))
-    }
 }

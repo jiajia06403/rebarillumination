@@ -1,14 +1,12 @@
 package io.github.rebarillumination.block
 
 import io.github.pylonmc.rebar.block.context.BlockCreateContext
-import io.github.pylonmc.rebar.entity.display.ItemDisplayBuilder
 import io.github.pylonmc.rebar.entity.display.transform.TransformBuilder
 import io.github.rebarillumination.LampShape
 import io.github.rebarillumination.util.LampColor
 import org.bukkit.Material
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
-import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataContainer
 
 /**
@@ -40,11 +38,12 @@ class LampBlock(
 
     override fun spawnDisplayEntities() {
         // 基础方块已是彩色玻璃，仅叠加一个略小的光源展示实体（防止 z-fighting）。
-        addEntity(ENTITY_LIGHT, ItemDisplayBuilder()
-            .itemStack(ItemStack(if (isLit) Material.SEA_LANTERN else Material.NETHERITE_BLOCK))
-            .transformation(TransformBuilder().scale(0.999f).buildForItemDisplay())
-            .build(getDisplayEntityLocation()))
+        spawnLightDisplay()
     }
+
+    /** 方块灯的灯芯几乎填满整个方块，缩小 0.1% 仅为避开与方块本体的 z-fighting。 */
+    override fun createLightTransform(): TransformBuilder =
+        TransformBuilder().scale(0.999f)
 
     override fun updateRainbowDisplay(color: LampColor) {
         block.type = color.stainedGlassMaterial

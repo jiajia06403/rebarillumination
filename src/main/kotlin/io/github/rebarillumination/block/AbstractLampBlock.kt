@@ -8,6 +8,8 @@ import io.github.pylonmc.rebar.block.interfaces.DirectionalRebarBlock
 import io.github.pylonmc.rebar.block.interfaces.EntityHolderRebarBlock
 import io.github.pylonmc.rebar.block.interfaces.InteractRebarBlockHandler
 import io.github.pylonmc.rebar.block.interfaces.TickingRebarBlock
+import io.github.pylonmc.rebar.entity.display.BlockDisplayBuilder
+import io.github.pylonmc.rebar.entity.display.transform.TransformBuilder
 import io.github.pylonmc.rebar.event.api.annotation.MultiHandler
 import io.github.pylonmc.rebar.waila.WailaDisplay
 import io.github.rebarillumination.LampConfig
@@ -16,12 +18,15 @@ import io.github.rebarillumination.LampShape
 import io.github.rebarillumination.LampVariants
 import io.github.rebarillumination.RebarIlluminationAddon
 import io.github.rebarillumination.util.LampColor
+import io.github.rebarillumination.util.LampCore
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.Sound
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
+import org.bukkit.block.data.BlockData
+import org.bukkit.entity.BlockDisplay
 import org.bukkit.entity.ItemDisplay
 import org.bukkit.entity.Player
 import org.bukkit.event.Event
@@ -95,6 +100,10 @@ abstract class AbstractLampBlock(
 
     override var isLit: Boolean = true
     override var lampColor: LampColor = LampColor.WHITE
+
+    /** 灯芯（方块 PDC 持久化；create 时来自放置物品）。 */
+    var lampCore: LampCore = LampCore.DEFAULT
+
     override var facing: BlockFace = context.facingVertical
     override var isRainbow: Boolean = false
     override var disableBlockTextureEntity: Boolean = false
@@ -110,12 +119,13 @@ abstract class AbstractLampBlock(
 
     init {
         if (isMergedKey) {
-            // 新合并方块：颜色来自放置它的物品 PDC。
-            // create 路径 context.item 有值；load 路径为空，暂用默认色，随后 readState 覆盖。
-            val color = context.item?.persistentDataContainer
-                ?.let { LampVariants.colorFromPdc(it) }
-                ?: LampVariants.templateColor()
-            applyColor(color)
+            // 新合并方块：颜色 / 灯芯来自放置它的物品 PDC。
+            // create 路径 context.item 有值；load 路径为空，暂用默认值，随后 readState 覆盖。
+            val itemPdc = context.item?.persistentDataContainer
+            applyColor(
+                itemPdc?.let { LampVariants.colorFromPdc(it) } ?: LampVariants.templateColor()
+            )
+            lampCore = itemPdc?.let { LampVariants.coreFromPdc(it) } ?: LampCore.DEFAULT
         } else {
             // key 形如 "{blockKeyPrefix}_{color}"，需连分隔下划线一起去掉，否则得到 "_red" 之类
             // 带前导下划线的字符串，fromName 匹配不到而回退成 WHITE，导致所有灯外壳变白。
@@ -146,6 +156,7 @@ abstract class AbstractLampBlock(
         // 老方块 key 带颜色后缀、init 已按 key 解析，PDC 中无 LAMP_COLOR，不受影响。
         if (LampVariants.isMerged(shape)) {
             LampVariants.colorFromPdc(pdc)?.let { applyColor(it) }
+            LampVariants.coreFromPdc(pdc)?.let { lampCore = it }
         }
         isLit = pdc.get(LampKeys.IS_LIT, PersistentDataType.BOOLEAN) ?: true
         facing = pdc.get(LampKeys.FACING, PersistentDataType.STRING)?.let { BlockFace.valueOf(it) } ?: BlockFace.UP
@@ -163,6 +174,7 @@ abstract class AbstractLampBlock(
         // 合并方块颜色不在 key 里，必须落盘，否则回载后丢失。
         if (LampVariants.isMerged(shape)) {
             pdc.set(LampKeys.LAMP_COLOR, PersistentDataType.STRING, lampColor.name)
+            pdc.set(LampKeys.LAMP_CORE, PersistentDataType.STRING, lampCore.name)
         }
         pdc.set(LampKeys.IS_LIT, PersistentDataType.BOOLEAN, isLit)
         pdc.set(LampKeys.FACING, PersistentDataType.STRING, facing.name)
@@ -180,6 +192,7 @@ abstract class AbstractLampBlock(
         if (!isHeldEntityPresent(primaryEntityName)) {
             spawnDisplayEntities()
         }
+        ensureLightDisplay()
         if (!usesBlockTexture) disableBlockTextureEntity = true
         repositionDisplayEntities()
     }
@@ -190,11 +203,29 @@ abstract class AbstractLampBlock(
      */
     override fun postLoad() {
         syncMergedBlockType()
+        ensureLightDisplay()
         if (!usesBlockTexture) disableBlockTextureEntity = true
         repositionDisplayEntities()
         updateDisplayEntities()
         // 强制下一次 tick 重新计算颜色，避免沿用一个可能已过期的序号。
         lastRainbowColorIndex = -1
+    }
+
+    /**
+     * 保证灯芯实体是 [BlockDisplay] 且存在。
+     *
+     * 旧版本灯芯是 `ItemDisplay`（只能显示方块物品，带不了 `lit` 状态），无法表达红石灯 / 铜灯的熄灭态；
+     * 回载 / 放置时发现类型不对就删掉重建（UUID 变化一次）。实体尚未加载时删不掉，此时什么都不做，
+     * 下次回载再处理 —— 宁可这一次仍是旧外观，也不重复生成实体。
+     */
+    private fun ensureLightDisplay() {
+        val existing = getHeldEntity(ENTITY_LIGHT)
+        when {
+            existing is BlockDisplay -> return
+            existing != null -> tryRemoveEntity(ENTITY_LIGHT)
+            isHeldEntityPresent(ENTITY_LIGHT) -> return
+        }
+        spawnLightDisplay()
     }
 
     /**
@@ -211,6 +242,9 @@ abstract class AbstractLampBlock(
     /** 由子类实现：根据形状构建 shell / light 展示实体（在 create 构造器路径中调用）。 */
     protected abstract fun spawnDisplayEntities()
 
+    /** 由子类实现：灯芯 [BlockDisplay] 的几何变换（尺寸 / 朝向，不含中心化平移）。 */
+    protected abstract fun createLightTransform(): TransformBuilder
+
     // ---- 展示实体 ----
     /**
      * 彩虹换色的默认实现：把 [ENTITY_SHELL] 的材质换成目标颜色。
@@ -221,14 +255,36 @@ abstract class AbstractLampBlock(
             ?.setItemStack(ItemStack(color.stainedGlassMaterial))
     }
 
+    /**
+     * 灯芯当前应显示的方块数据：关灯用灯芯的熄灭态，故障用红石块，点亮用灯芯的亮态。
+     *
+     * 之所以用 `BlockData` 而不是 `Material`：红石灯 / 铜灯的熄灭态是**同一方块的 `lit=false`**，
+     * 只能靠方块状态表达，而灯芯实体已经是 [BlockDisplay]（可带状态），故直接给方块数据。
+     */
+    protected fun lightBlockData(): BlockData = when {
+        !isLit -> lampCore.unlitBlockData
+        isCurrentlyFaulty() -> FAULT_BLOCK_DATA
+        else -> lampCore.litBlockData
+    }
+
+    /**
+     * 创建灯芯展示实体（[BlockDisplay]）。
+     *
+     * 各形状只需提供自己的几何变换 [createLightTransform]；`BlockDisplayBuilder.transformation`
+     * 会补上中心化平移，保证与旧 ItemDisplay 版本的尺寸 / 位置逐像素一致。
+     */
+    protected fun spawnLightDisplay() {
+        addEntity(
+            ENTITY_LIGHT,
+            BlockDisplayBuilder()
+                .blockData(lightBlockData())
+                .transformation(createLightTransform())
+                .build(getDisplayEntityLocation())
+        )
+    }
+
     override fun updateDisplayEntities() {
-        val lightDisplay = getHeldEntity(ItemDisplay::class.java, ENTITY_LIGHT)
-        val displayMaterial = when {
-            !isLit -> Material.NETHERITE_BLOCK
-            isCurrentlyFaulty() -> Material.REDSTONE_BLOCK
-            else -> Material.SEA_LANTERN
-        }
-        lightDisplay?.setItemStack(ItemStack(displayMaterial))
+        getHeldEntity(BlockDisplay::class.java, ENTITY_LIGHT)?.block = lightBlockData()
     }
 
     /**
@@ -279,6 +335,13 @@ abstract class AbstractLampBlock(
             return
         }
 
+        // 手持灯芯方块右键：换灯芯（优先于故障修复 / 潜行开关）。
+        val heldCore = event.item?.type?.let { LampCore.fromMaterial(it) }
+        if (heldCore != null) {
+            handleCoreSwap(event, priority, heldCore)
+            return
+        }
+
         // 故障模式下：潜行禁止切换；空手右键尝试修复。
         if (isFaulty) {
             if (event.player.isSneaking) {
@@ -323,6 +386,61 @@ abstract class AbstractLampBlock(
         }
     }
 
+    /**
+     * 手持灯芯方块右键：换灯芯。
+     *
+     * - 故障模式：拒绝交互，action bar 提示「故障中无法更换灯芯」；
+     * - 目标芯 == 当前芯：拒绝交互（阻止把方块放到灯上），什么都不做（含 shift 右键）；
+     * - 其余：扣手持 1 个（非创造）、返还旧芯（非创造）、刷新灯芯展示。
+     *
+     * NORMAL 阶段先 `DENY` 手持物品使用（否则会尝试放置方块），MONITOR 阶段才真正改状态，
+     * 与开关灯 / 故障修复的既有约定一致，避免一次点击触发两次。
+     */
+    private fun handleCoreSwap(event: PlayerInteractEvent, priority: EventPriority, target: LampCore) {
+        if (priority == EventPriority.NORMAL) {
+            event.setUseItemInHand(Event.Result.DENY)
+            return
+        }
+
+        val player = event.player
+        // 同芯（含 shift 右键）：什么都不做。
+        if (target == lampCore) return
+        if (isFaulty) {
+            player.sendActionBar(Component.translatable("rebarillumination.message.lamp.core_faulty"))
+            return
+        }
+
+        swapCore(target, player)
+    }
+
+    /** 换芯主体：改字段 → 刷新展示 → 非创造扣手持 / 返还旧芯 → 音效。 */
+    private fun swapCore(target: LampCore, player: Player) {
+        val oldCore = lampCore
+        lampCore = target
+        updateDisplayEntities()
+
+        if (player.gameMode != org.bukkit.GameMode.CREATIVE) {
+            val held = player.inventory.itemInMainHand
+            if (held.amount <= 1) {
+                player.inventory.setItemInMainHand(null)
+            } else {
+                held.amount -= 1
+                player.inventory.setItemInMainHand(held)
+            }
+
+            // 旧芯按方块物品返还；与原版水桶一致，放不下则掉在脚下。
+            val leftovers = player.inventory.addItem(ItemStack(oldCore.recipeMaterial))
+            leftovers.values.forEach { over -> player.world.dropItem(player.location, over) }
+        }
+
+        player.playSound(
+            getDisplayEntityLocation(),
+            Sound.BLOCK_AMETHYST_BLOCK_CHIME,
+            toggleSoundVolume,
+            toggleSoundPitch
+        )
+    }
+
     // ---- 破坏 / 掉落 / tick ----
     override fun onPreBlockBreak(context: BlockBreakContext): Boolean {
         tryRemoveAllEntities()
@@ -330,9 +448,9 @@ abstract class AbstractLampBlock(
     }
 
     override fun getDropItem(context: BlockBreakContext): ItemStack? {
-        // 合并方块 defaultItem 是白色模板，必须按当前颜色现场重建，否则破坏后统一掉白色。
+        // 合并方块 defaultItem 是白色模板，必须按当前颜色 / 灯芯现场重建，否则破坏后统一掉白色默认灯芯。
         if (LampVariants.isMerged(shape)) {
-            LampVariants.coloredStack(shape, lampColor)?.let { return it }
+            LampVariants.variantStack(shape, lampColor, lampCore)?.let { return it }
         }
         defaultItem?.let { return it.createNewItemStack() }
         // 正常情况不会走到这里：只有物品注册失败（如被其他插件按 key 覆盖）才会没有默认物品。
@@ -343,9 +461,9 @@ abstract class AbstractLampBlock(
     }
 
     override fun getPickItem(player: Player): ItemStack? {
-        // 创造/中键拾取同样要带色，避免拿到不变的白色模板。
+        // 创造/中键拾取同样要带颜色与灯芯，避免拿到不变的白色模板。
         if (LampVariants.isMerged(shape)) {
-            LampVariants.coloredStack(shape, lampColor)?.let { return it }
+            LampVariants.variantStack(shape, lampColor, lampCore)?.let { return it }
         }
         return super.getPickItem(player)
     }
@@ -365,6 +483,11 @@ abstract class AbstractLampBlock(
             else -> Component.translatable("rebarillumination.message.lamp.state_off")
         }
         display.add(status)
+        // 灯芯行：前缀 + 原版方块名（与物品 lore 同一套键，随玩家语言渲染）。
+        display.add(
+            Component.translatable("rebarillumination.item.lamp_generic.core_prefix")
+                .append(Component.translatable(lampCore.translationKey))
+        )
         return display
     }
 
@@ -386,5 +509,8 @@ abstract class AbstractLampBlock(
 
         /** 各形状的展示实体名（与子类 [spawnDisplayEntities] 中的命名一致）。 */
         private val DISPLAY_ENTITY_NAMES = listOf(ENTITY_SHELL, ENTITY_LIGHT)
+
+        /** 故障态灯芯统一显示红石块。 */
+        private val FAULT_BLOCK_DATA: BlockData = Material.REDSTONE_BLOCK.createBlockData()
     }
 }
