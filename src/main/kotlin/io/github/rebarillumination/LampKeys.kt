@@ -190,5 +190,13 @@ object LampKeys {
     fun recoreRecipeKey(shape: LampShape, core: LampCore): NamespacedKey =
         key("recore_${shape.blockKeyPrefix}_${core.name.lowercase()}")
 
+    /**
+     * 取回灯芯配方 key：每形状一条。
+     *
+     * 单原料（灯）→ 同色无芯灯，旧灯芯合成后由监听器返还；`uncore_` 前缀刻意与 `recore_` 区分，
+     * 两者在 [io.github.rebarillumination.LampRecipeListener] 里共用同一套「换芯类配方」处理。
+     */
+    fun uncoreRecipeKey(shape: LampShape): NamespacedKey = key("uncore_${shape.blockKeyPrefix}")
+
     private fun key(name: String): NamespacedKey = NamespacedKey(RebarIlluminationAddon.instance, name)
 }

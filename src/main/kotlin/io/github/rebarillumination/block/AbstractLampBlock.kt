@@ -101,7 +101,7 @@ abstract class AbstractLampBlock(
     override var isLit: Boolean = true
     override var lampColor: LampColor = LampColor.WHITE
 
-    /** 灯芯（方块 PDC 持久化；create 时来自放置物品）。 */
+    /** 灯芯（方块 PDC 持久化；create 时来自放置物品）。[LampCore.EMPTY] 表示无灯芯。 */
     var lampCore: LampCore = LampCore.DEFAULT
 
     override var facing: BlockFace = context.facingVertical
@@ -256,12 +256,14 @@ abstract class AbstractLampBlock(
     }
 
     /**
-     * 灯芯当前应显示的方块数据：关灯用灯芯的熄灭态，故障用红石块，点亮用灯芯的亮态。
+     * 灯芯当前应显示的方块数据：空芯灯返回 null（灯芯视图改用空气，视觉上不可见），
+     * 关灯用灯芯的熄灭态，故障用红石块，点亮用灯芯的亮态。
      *
      * 之所以用 `BlockData` 而不是 `Material`：红石灯 / 铜灯的熄灭态是**同一方块的 `lit=false`**，
      * 只能靠方块状态表达，而灯芯实体已经是 [BlockDisplay]（可带状态），故直接给方块数据。
      */
-    protected fun lightBlockData(): BlockData = when {
+    protected fun lightBlockData(): BlockData? = when {
+        lampCore.isEmpty -> null
         !isLit -> lampCore.unlitBlockData
         isCurrentlyFaulty() -> FAULT_BLOCK_DATA
         else -> lampCore.litBlockData
@@ -272,19 +274,24 @@ abstract class AbstractLampBlock(
      *
      * 各形状只需提供自己的几何变换 [createLightTransform]；`BlockDisplayBuilder.transformation`
      * 会补上中心化平移，保证与旧 ItemDisplay 版本的尺寸 / 位置逐像素一致。
+     * 空芯灯也要建实体（方块灯的主实体就是它），只是建出来后立即被 [updateDisplayEntities] 隐藏。
      */
     protected fun spawnLightDisplay() {
         addEntity(
             ENTITY_LIGHT,
             BlockDisplayBuilder()
-                .blockData(lightBlockData())
+                .blockData(lightBlockData() ?: EMPTY_LIGHT_BLOCK_DATA)
                 .transformation(createLightTransform())
                 .build(getDisplayEntityLocation())
         )
+        updateDisplayEntities()
     }
 
     override fun updateDisplayEntities() {
-        getHeldEntity(BlockDisplay::class.java, ENTITY_LIGHT)?.block = lightBlockData()
+        // 空芯时灯芯视图换成 AIR：客户端没有可渲染的模型，等价于「看不见灯芯」。
+        // 实体本身必须保留 —— 方块灯的 primaryEntityName 就是它，删掉会让每次回载都重建一次。
+        getHeldEntity(BlockDisplay::class.java, ENTITY_LIGHT)?.block =
+            lightBlockData() ?: EMPTY_LIGHT_BLOCK_DATA
     }
 
     /**
@@ -355,24 +362,34 @@ abstract class AbstractLampBlock(
             }
         }
 
-        // 潜行右键：开关灯。
+        // 潜行右键：开关灯。无灯芯时没有可切换的灯芯外观，只提示一次，不改状态。
         if (event.player.isSneaking) {
             if (priority == EventPriority.NORMAL) {
                 event.setUseItemInHand(Event.Result.DENY)
+                return
+            }
+            if (lampCore.isEmpty) {
+                event.player.sendActionBar(Component.translatable("rebarillumination.message.lamp.core_empty"))
                 return
             }
             toggleLight(event.player)
             return
         }
 
-        handleFaultyModeInteraction(event, priority)
+        // 空芯灯没有灯芯可故障，燧石 / 荧石粉 / 空手修复这套交互整体跳过，交还原版逻辑。
+        if (!lampCore.isEmpty) {
+            handleFaultyModeInteraction(event, priority)
+        }
     }
 
     /**
      * 切换开关状态。玩家交互传 [player] 以获得仅该玩家听到的音效；
      * 风弹等非玩家触发源传 null，改为在灯具位置向周围播放。
+     *
+     * 无灯芯时没有任何可切换的灯芯外观，直接忽略（玩家交互路径已在 [onInteractedWith] 提示）。
      */
     fun toggleLight(player: Player? = null) {
+        if (lampCore.isEmpty) return
         val previousLit = isLit
         isLit = !isLit
         updateDisplayEntities()
@@ -413,7 +430,7 @@ abstract class AbstractLampBlock(
         swapCore(target, player)
     }
 
-    /** 换芯主体：改字段 → 刷新展示 → 非创造扣手持 / 返还旧芯 → 音效。 */
+    /** 换芯主体：改字段 → 刷新展示 → 非创造扣手持 / 返还旧芯（空芯不返还）→ 音效。 */
     private fun swapCore(target: LampCore, player: Player) {
         val oldCore = lampCore
         lampCore = target
@@ -428,9 +445,11 @@ abstract class AbstractLampBlock(
                 player.inventory.setItemInMainHand(held)
             }
 
-            // 旧芯按方块物品返还；与原版水桶一致，放不下则掉在脚下。
-            val leftovers = player.inventory.addItem(ItemStack(oldCore.recipeMaterial))
-            leftovers.values.forEach { over -> player.world.dropItem(player.location, over) }
+            // 旧芯按方块物品返还；无芯（EMPTY）没有材质，跳过。与原版水桶一致，放不下则掉在脚下。
+            oldCore.recipeMaterial?.let { material ->
+                val leftovers = player.inventory.addItem(ItemStack(material))
+                leftovers.values.forEach { over -> player.world.dropItem(player.location, over) }
+            }
         }
 
         player.playSound(
@@ -483,11 +502,8 @@ abstract class AbstractLampBlock(
             else -> Component.translatable("rebarillumination.message.lamp.state_off")
         }
         display.add(status)
-        // 灯芯行：前缀 + 原版方块名（与物品 lore 同一套键，随玩家语言渲染）。
-        display.add(
-            Component.translatable("rebarillumination.item.lamp_generic.core_prefix")
-                .append(Component.translatable(lampCore.translationKey))
-        )
+        // 灯芯行：只显示原版方块名，不加前缀（lore 里的「灯芯：」不影响 WAILA）。
+        display.add(Component.translatable(lampCore.translationKey))
         return display
     }
 
@@ -512,5 +528,13 @@ abstract class AbstractLampBlock(
 
         /** 故障态灯芯统一显示红石块。 */
         private val FAULT_BLOCK_DATA: BlockData = Material.REDSTONE_BLOCK.createBlockData()
+
+        /**
+         * 空芯灯的灯芯方块数据。
+         *
+         * `BlockDisplay` 的方块数据不允许为 null（Paper 侧 `setBlock` 要求 `@NotNull`），
+         * 因此给 AIR：空气没有方块模型，客户端什么也画不出来，视觉上等同于「灯芯不存在」。
+         */
+        private val EMPTY_LIGHT_BLOCK_DATA: BlockData = Material.AIR.createBlockData()
     }
 }

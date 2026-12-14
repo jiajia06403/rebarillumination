@@ -13,18 +13,20 @@ import org.bukkit.event.inventory.PrepareItemCraftEvent
 import org.bukkit.inventory.ItemStack
 
 /**
- * 改色 / 洗白 / 换灯芯配方的动态结果与旧灯芯返还。
+ * 改色 / 洗白 / 换灯芯 / 取回灯芯配方的动态结果与旧灯芯返还。
  *
- * 背景：原版合成结果是一个固定 stack，而这三类配方都需要「保留输入灯的另一个属性」：
+ * 背景：原版合成结果是一个固定 stack，而这几类配方都需要「保留输入灯的另一个属性」：
  *  - 改色：保留灯芯，只换颜色；
  *  - 洗白：保留灯芯，颜色变无色；
- *  - 换灯芯：保留颜色，只换灯芯。
+ *  - 换灯芯：保留颜色，只换灯芯（输入无芯灯时等于「装芯」）；
+ *  - 取灯芯：保留颜色，灯芯置空（输入无芯灯时结果置空，不做无意义消耗）。
  * 因此配方只负责「按类型匹配原料」（见 [RebarIlluminationRecipes.lampSourceChoiceOf]），
  * 真正结果在 [onPrepareCraft] 里按矩阵中实际灯 stack 的颜色 / 灯芯重算。
  *
  * 旧灯芯返还：原版水桶返还空桶由 `BucketItem` 硬编码、且返还物固定，Paper 也未暴露合成返还组件
  * （只有作用于「使用」的 `USE_REMAINDER`），无法直接复用；且旧灯芯随灯而变，必须按 stack 计算。
- * 故在 [onCraft] 合成后把旧灯芯方块放进玩家背包（放不下则掉落），效果与水桶返还一致。
+ * 故在 [onCraft] 合成后把旧灯芯方块放进玩家背包（放不下则掉落），效果与水桶返还一致；
+ * 输入是无芯灯（[LampCore.EMPTY]）时没有旧芯，跳过返还。
  */
 object LampRecipeListener : Listener {
 
@@ -32,6 +34,12 @@ object LampRecipeListener : Listener {
 
     /** Rebar 为每条配方自动注册的 dummy 配方前缀。 */
     private const val DUMMY_PREFIX = "internal_dummy_"
+
+    /** 换灯芯配方前缀（`recore_<形状>_<灯芯>`）。 */
+    private const val RECORE_PREFIX = "recore_"
+
+    /** 取回灯芯配方前缀（`uncore_<形状>`）。 */
+    private const val UNCORE_PREFIX = "uncore_"
 
     private val mergedKeyToShape: Map<org.bukkit.NamespacedKey, LampShape> by lazy {
         LampShape.entries.associateBy { LampVariants.mergedKey(it) }
@@ -67,6 +75,10 @@ object LampRecipeListener : Listener {
                 val target = parseCore(rawKey.key) ?: return
                 if (target == core) null else LampVariants.variantStack(shape, color, target)
             }
+            // 取芯：单原料配方，把灯单独放进合成格。已无芯时置空，避免白白消耗一次合成。
+            rawKey.key.startsWith(UNCORE_PREFIX) -> {
+                if (core.isEmpty) null else LampVariants.variantStack(shape, color, LampCore.EMPTY)
+            }
             else -> return
         }
 
@@ -74,7 +86,7 @@ object LampRecipeListener : Listener {
     }
 
     /**
-     * 换灯芯不允许 shift 批量合成。
+     * 换灯芯 / 取回灯芯不允许 shift 批量合成。
      *
      * shift 点击一次事件可能对应多次产出，而「旧灯芯返还」必须按次数逐份给，
      * 无法在单次事件里准确算份数；故在原料被消耗前取消，改成逐次点击。
@@ -83,31 +95,38 @@ object LampRecipeListener : Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onCraftPre(event: CraftItemEvent) {
         val rawKey = normalizeKey(event.recipe as? Keyed) ?: return
-        if (rawKey.namespace != NS || !rawKey.key.startsWith("recore_")) return
+        if (rawKey.namespace != NS || !isCoreRecipe(rawKey.key)) return
         if (event.isShiftClick) event.isCancelled = true
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onCraft(event: CraftItemEvent) {
         val rawKey = normalizeKey(event.recipe as? Keyed) ?: return
-        if (rawKey.namespace != NS || !rawKey.key.startsWith("recore_")) return
+        if (rawKey.namespace != NS || !isCoreRecipe(rawKey.key)) return
 
         val player = event.whoClicked as? Player ?: return
         val lamp = event.inventory.matrix.firstOrNull { LampVariants.isVariantStack(it) } ?: return
         val oldCore = LampVariants.variantOf(lamp)?.second ?: return
 
+        // 输入是无芯灯（装芯）时没有旧芯可还；EMPTY 也确实没有原料材质。
+        val material = oldCore.recipeMaterial ?: return
+
         // 旧灯芯以方块物品形式返还；与原版水桶一致，合成后直接进背包，放不下则掉在脚下。
-        val returned = ItemStack(oldCore.recipeMaterial)
+        val returned = ItemStack(material)
         val leftovers = player.inventory.addItem(returned)
         leftovers.values.forEach { over -> player.world.dropItem(player.location, over) }
     }
+
+    /** 换芯类配方（换灯芯 / 取回灯芯）：结果按输入灯重算，且都要返还旧芯，故共用同一套处理。 */
+    private fun isCoreRecipe(key: String): Boolean =
+        key.startsWith(RECORE_PREFIX) || key.startsWith(UNCORE_PREFIX)
 
     /**
      * 归一化配方 key。
      *
      * Rebar 为每条配方额外注册一个 `internal_dummy_<key>` 的 dummy 配方（MaterialChoice 宽匹配），
      * 原版先匹配到 dummy，再由 Rebar 校正；`PrepareItemCraftEvent.recipe` 多数情况下是 dummy。
-     * 去掉前缀后才是我们注册的 `recolor_*` / `wash_*` / `recore_*`。
+     * 去掉前缀后才是我们注册的 `recolor_*` / `wash_*` / `recore_*` / `uncore_*`。
      */
     private fun normalizeKey(keyed: Keyed?): org.bukkit.NamespacedKey? {
         val key = keyed?.key ?: return null

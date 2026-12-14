@@ -10,7 +10,10 @@ import org.bukkit.block.data.Lightable
  * 灯芯通过物品 PDC（[io.github.rebarillumination.LampKeys.LAMP_CORE]）指定，与颜色同款机制：
  * 同一形状的物品 key 不变，灯芯只影响灯芯展示实体所用的方块与 lore 文案。
  *
- * 列表来源（共 23 项）：
+ * 特有状态 [EMPTY]（无灯芯）：新合成的灯默认如此，放入任意灯芯方块即为该灯芯，
+ * 把灯单独放进合成格可把灯芯取回。
+ *
+ * 可装灯芯的列表来源（共 23 项）：
  *  - 用户指定 9 项：海晶灯、萤石、南瓜灯、蛙鸣灯 ×3、红石块、青金石块、绿宝石块；
  *  - 用户批准的候选 7 类：菌光体、铜灯、红石灯、哭泣的黑曜石、岩浆块、紫水晶块、幽匿块；
  *    其中铜灯按用户要求展开为**全部 8 种锈蚀态（含打蜡）**。
@@ -23,15 +26,23 @@ import org.bukkit.block.data.Lightable
  * 故障态不由灯芯决定，统一显示红石块（见 `AbstractLampBlock.lightBlockData`）。
  */
 enum class LampCore(
-    /** 点亮时灯芯显示的方块。 */
-    val litMaterial: Material,
-    /** 关灯时灯芯显示的方块。 */
-    val unlitMaterial: Material,
+    /** 点亮时灯芯显示的方块；[EMPTY]（无灯芯）没有材质，为 null。 */
+    val litMaterial: Material?,
+    /** 关灯时灯芯显示的方块；[EMPTY] 为 null。 */
+    val unlitMaterial: Material?,
     /** 语言文件里的中文名，仅用于启动日志 / 内部调试；lore 走 [translationKey] 跟随客户端语言。 */
     val chineseName: String,
     /** true 表示明暗由方块状态 `lit` 表达（同一材质），而不是换材质。 */
     private val stateful: Boolean = false
 ) {
+    /**
+     * 无灯芯：新合成灯具的默认状态。
+     *
+     * 没有方块材质（灯芯展示实体因此隐藏），也不是任何配方的原料；
+     * 装芯 = 换芯配方 / 手持灯芯方块右键，取芯 = 把灯单独放进合成格。
+     */
+    EMPTY(null, null, "无灯芯"),
+
     // ---- 用户指定的 9 项 ----
 
     /** 海晶灯（默认灯芯，与旧版本行为一致）。 */
@@ -104,25 +115,40 @@ enum class LampCore(
     /** 幽匿块；熄灭态用煤炭块。 */
     SCULK(Material.SCULK, Material.COAL_BLOCK, "幽匿块");
 
-    /** 灯芯方块的翻译键（如 `block.minecraft.sea_lantern`），lore 中按玩家语言渲染。 */
+    /** 灯芯方块的翻译键（如 `block.minecraft.sea_lantern`），lore 中按玩家语言渲染；[EMPTY] 用自定义键。 */
     val translationKey: String
-        get() = litMaterial.translationKey()
+        get() = litMaterial?.translationKey() ?: EMPTY_TRANSLATION_KEY
 
-    /** 换灯芯配方所需的原料方块（点亮态材质，与原版物品一一对应）。 */
-    val recipeMaterial: Material
+    /** 是否是无灯芯（无方块材质、无换芯原料、无展示方块）。 */
+    val isEmpty: Boolean
+        get() = this == EMPTY
+
+    /** 换灯芯配方所需的原料方块（点亮态材质，与原版物品一一对应）；[EMPTY] 无原料，返回 null。 */
+    val recipeMaterial: Material?
         get() = litMaterial
 
-    /** 点亮态方块数据：`stateful` 灯芯额外带上 `lit=true`（红石灯 / 铜灯的发光贴图）。 */
-    val litBlockData: BlockData
-        get() = buildBlockData(litMaterial, if (stateful) true else null)
+    /** 点亮态方块数据：`stateful` 灯芯额外带上 `lit=true`（红石灯 / 铜灯的发光贴图）；[EMPTY] 返回 null。 */
+    val litBlockData: BlockData?
+        get() = litMaterial?.let { buildBlockData(it, if (stateful) true else null) }
 
-    /** 熄灭态方块数据：`stateful` 灯芯用同材质的 `lit=false`。 */
-    val unlitBlockData: BlockData
-        get() = buildBlockData(unlitMaterial, if (stateful) false else null)
+    /** 熄灭态方块数据：`stateful` 灯芯用同材质的 `lit=false`；[EMPTY] 返回 null。 */
+    val unlitBlockData: BlockData?
+        get() = unlitMaterial?.let { buildBlockData(it, if (stateful) false else null) }
 
     companion object {
-        /** 默认灯芯 = 海晶灯（旧版本灯具的行为）。 */
+        /**
+         * 缺数据时的回退灯芯 = 海晶灯（旧版本灯具的行为）。
+         *
+         * 只用于「老物品 / 老方块上没有灯芯 PDC」的回退，**不能**当作新合成产物的默认值，
+         * 新产物请用 [CRAFT_DEFAULT]。
+         */
         val DEFAULT: LampCore = SEA_LANTERN
+
+        /** 新合成灯具的默认灯芯：无灯芯，由玩家自行装芯。 */
+        val CRAFT_DEFAULT: LampCore = EMPTY
+
+        /** [EMPTY] 的翻译键（对应 `lang/<locale>.yml` 的 `core.empty`）。 */
+        private const val EMPTY_TRANSLATION_KEY = "rebarillumination.core.empty"
 
         /** 按枚举名查找（忽略大小写），找不到返回 null（不打印告警）。 */
         fun fromNameOrNull(name: String): LampCore? =
@@ -131,11 +157,12 @@ enum class LampCore(
         /**
          * 按「手持方块材质」反查灯芯（手持右键换芯用）。
          *
-         * 23 项的 [litMaterial] 互不相同（铜灯各锈蚀 / 打蜡态本身就是不同 `Material`），
+         * 23 个可装灯芯的 [litMaterial] 互不相同（铜灯各锈蚀 / 打蜡态本身就是不同 `Material`），
          * 故可精确反查；只认亮态材质，熄灭态（如陶瓦、下界岩）不作为换芯原料。
+         * [EMPTY] 没有材质，不进表（`mapNotNull` 而非 `associateBy`）。
          */
         private val BY_LIT_MATERIAL: Map<Material, LampCore> by lazy {
-            entries.associateBy { it.litMaterial }
+            entries.mapNotNull { core -> core.litMaterial?.let { it to core } }.toMap()
         }
 
         fun fromMaterial(material: Material): LampCore? = BY_LIT_MATERIAL[material]

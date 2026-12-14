@@ -12,6 +12,8 @@ item:
       <arrow> <insn>潜行 + 右键点击</insn> 切换
       <arrow> 被<insn>风弹</insn>命中也可切换
     core_prefix: "<arrow> 灯芯："
+    core_empty_hint: "<arrow> <insn>手持灯芯方块右键</insn> 装芯"
+    core_remove_hint: "<arrow> <insn>单独放进合成格</insn> 取回灯芯"
 
   # 合并后每种形状只剩一个物品 key，这里给出它的通用名称（Rebar 要求名称键为 item.<key>.name）。
   # 指南 / 掉落 / 合成产物仍按颜色显示各自名称（item.<形状>_<颜色>.name）。
@@ -252,6 +254,11 @@ message:
     state_off: "<gray>灭"
     faulty_mode: "<red>故障"
     core_faulty: "<red>故障中无法更换灯芯"
+    core_empty: "<red>这盏灯还没有灯芯"
+
+core:
+  # 无灯芯状态的显示名（lore 的「灯芯：无」与 WAILA 共用）。
+  empty: "无"
 
 guide:
   page:

@@ -27,10 +27,11 @@ object RebarIlluminationRecipes {
     /** 已注册的灯形状配方条数，仅用于启动日志自检（应为 Σ 形状图案数 × 颜色数 = 108）。 */
     private var registeredShapeRecipes = 0
 
-    /** 改色 / 洗白 / 换灯芯配方条数，启动日志自检用（预期 85 / 5 / 80）。 */
+    /** 改色 / 洗白 / 换灯芯 / 取芯配方条数，启动日志自检用（预期 85 / 5 / 115 / 5）。 */
     private var recolorRecipes = 0
     private var washRecipes = 0
     private var recoreRecipes = 0
+    private var uncoreRecipes = 0
 
     fun initialize() {
         // 注册荧石粉配方（不含彩虹；无色没有荧石粉）。
@@ -54,10 +55,13 @@ object RebarIlluminationRecipes {
         // 换灯芯：灯 + 新灯芯方块 → 同色灯（新灯芯），旧灯芯合成后由事件返还。
         registerRecoreRecipes()
 
+        // 取回灯芯：灯单独放入合成格 → 同色无芯灯，旧灯芯合成后由事件返还。
+        registerUncoreRecipes()
+
         RebarIlluminationAddon.instance.logger.info(
             "已注册 $registeredShapeRecipes 条灯具合成配方" +
-                "（改色 $recolorRecipes / 洗白 $washRecipes / 换灯芯 $recoreRecipes，" +
-                "可选灯芯 ${LampCore.entries.size} 种）"
+                "（改色 $recolorRecipes / 洗白 $washRecipes / 换灯芯 $recoreRecipes / 取芯 $uncoreRecipes，" +
+                "可选灯芯 ${LampCore.entries.count { !it.isEmpty }} 种）"
         )
     }
 
@@ -119,6 +123,8 @@ object RebarIlluminationRecipes {
      *  - 有荧石粉的颜色：`I` = 该色荧石粉（精确匹配 Rebar 物品）
      *  - 无色（无荧石粉）：`G` = 萤石粉
      *  - `N` = 任意金属粒
+     *
+     * 产物恒为「无灯芯」的空芯灯（见 [lampResultOf]），灯芯由玩家后续装填。
      */
     private fun registerShapeRecipes(shape: LampShape, color: LampColor) {
         val result = lampResultOf(shape, color) ?: return
@@ -140,12 +146,14 @@ object RebarIlluminationRecipes {
     }
 
     /**
-     * 某形状某颜色的「产物物品」（默认灯芯）。
+     * 某形状某颜色的「产物物品」。
      *
      * 合并后没有 `sphere_lamp_<color>` 物品 key，故走 [LampVariants.variantStack] 现场构造变体 stack。
+     * 灯芯取 [LampCore.CRAFT_DEFAULT]（无灯芯）：新合成的灯只有外壳，装芯由换芯配方 / 手持右键完成。
+     * 改色 / 洗白 / 换芯这三类配方只借用这里的颜色占位，真正结果由 [LampRecipeListener] 按输入灯重算。
      */
     private fun lampResultOf(shape: LampShape, color: LampColor): ItemStack? =
-        LampVariants.variantStack(shape, color)
+        LampVariants.variantStack(shape, color, LampCore.CRAFT_DEFAULT)
 
     /**
      * 某形状灯的「原料选择器」。
@@ -231,25 +239,45 @@ object RebarIlluminationRecipes {
     }
 
     /**
-     * 换灯芯配方：任意灯 + 目标灯芯方块 → 同色、目标灯芯的灯。
+     * 换灯芯配方：任意灯（含无芯灯，等于「装芯」）+ 目标灯芯方块 → 同色、目标灯芯的灯。
      *
      * 原版合成结果固定，无法表达「保留原颜色」与「返还旧灯芯」，因此：
      *  - 结果颜色由 [LampRecipeListener] 在 `PrepareItemCraftEvent` 按输入灯重算；
-     *  - 旧灯芯由 [LampRecipeListener] 在 `CraftItemEvent` 合成后返还到背包（等价于水桶返还空桶）。
+     *  - 旧灯芯由 [LampRecipeListener] 在 `CraftItemEvent` 合成后返还到背包（等价于水桶返还空桶）；
+     *    输入是无芯灯时没有旧芯可返还。
+     *
+     * [LampCore.EMPTY] 没有原料，必须跳过：否则会注册一条「原料为空的废配方」。
      */
     private fun registerRecoreRecipes() {
         LampShape.entries.forEach { shape ->
             val sourceChoice = lampSourceChoiceOf(shape) ?: return@forEach
             for (core in LampCore.entries) {
+                val material = core.recipeMaterial ?: continue
                 // 占位结果（白色 + 目标灯芯）；实际颜色由监听器按输入灯覆盖。
                 val result = LampVariants.variantStack(shape, LampColor.WHITE, core) ?: continue
                 registerShapeless(
                     LampKeys.recoreRecipeKey(shape, core),
                     result,
-                    listOf(sourceChoice, vanillaChoice(core.recipeMaterial))
+                    listOf(sourceChoice, vanillaChoice(material))
                 )
                 recoreRecipes++
             }
+        }
+    }
+
+    /**
+     * 取回灯芯配方：任意灯（单独一格）→ 同色无芯灯，旧灯芯合成后由事件返还。
+     *
+     * 单原料无序配方，因此「把灯单独放进合成格」即可拆芯；结果颜色由 [LampRecipeListener] 按输入灯重算。
+     * 输入本身已是无芯灯时监听器把结果置空，避免无意义地消耗一次合成。
+     */
+    private fun registerUncoreRecipes() {
+        LampShape.entries.forEach { shape ->
+            val sourceChoice = lampSourceChoiceOf(shape) ?: return@forEach
+            // 占位结果（白色 + 无灯芯）；实际颜色由监听器按输入灯覆盖。
+            val result = LampVariants.variantStack(shape, LampColor.WHITE, LampCore.EMPTY) ?: return@forEach
+            registerShapeless(LampKeys.uncoreRecipeKey(shape), result, listOf(sourceChoice))
+            uncoreRecipes++
         }
     }
 }

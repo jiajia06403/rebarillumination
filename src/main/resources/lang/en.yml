@@ -12,6 +12,8 @@ item:
       <arrow> <insn>Sneak + Right Click</insn> to toggle
       <arrow> hit by a <insn>Wind Charge</insn> to toggle
     core_prefix: "<arrow> Core: "
+    core_empty_hint: "<arrow> <insn>Right click with a core block</insn> to install a core"
+    core_remove_hint: "<arrow> <insn>Craft the lamp alone</insn> to take the core back"
 
   # After merging, each shape has a single item key; this is its generic name
   # (Rebar requires the name key to be item.<key>.name). The guide, drops and
@@ -253,6 +255,11 @@ message:
     state_off: "<gray>Off"
     faulty_mode: "<red>Faulty"
     core_faulty: "<red>Cannot swap core while faulty"
+    core_empty: "<red>This lamp has no core yet"
+
+core:
+  # Display name of the empty-core state (shared by the "Core: ..." lore line and WAILA).
+  empty: "None"
 
 guide:
   page:
