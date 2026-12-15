@@ -43,7 +43,16 @@ Material -> model:
     is a centered cuboid pair in 0..16 block-model space. Models use
     parent "minecraft:block/block", so the inventory renders them in the
     vanilla orthographic isometric projection (no perspective).
-  - icon-16x16.png is only used for pack.png (the pack's list icon).
+  - Icon-16x16.png is only used for pack.png (the pack's list icon).
+  - Animated textures (vertical frame strips + .png.mcmeta, matching the real
+    in-game behavior instead of a static rainbow gradient):
+      * shell_face_rainbow(.empty): 16 frames, one per stained-glass color in
+        RainbowLamp.RAINBOW_COLORS order (white first), frametime 10 ticks
+        (= default rainbow-color-change-interval), no interpolation because
+        the placed lamp hard-switches color each interval.
+      * illumar_rainbow: 32 frames of the diagonal rainbow hue sweep flowing
+        across the pile, frametime 2 ticks with interpolation (smooth shimmer;
+        frame 0 equals the old static icon).
   - Illumar (荧光粉) item icons use the vanilla glowstone_dust.png sprite
     (assets/glowstone_dust.png) as their base, keeping its pile silhouette and
     granular shading, recoloured per dye by mapping its 7 dust tones onto a
@@ -108,7 +117,8 @@ SHAPE_SIZES = {
 # color -> (approximate dye RGB, backing vanilla ITEM_MODEL key)
 # RAINBOW shares WHITE_STAINED_GLASS with WHITE; they are told apart by the
 # extra custom_model_data tag (index 2, "lamp_color=rainbow"). Its rgb is None
-# because its shell is a per-pixel rainbow gradient (see rainbow_rgb).
+# because its icon is an animated strip cycling the 16 stained-glass colors
+# like the placed lamp (see RAINBOW_ANIM_COLORS).
 COLORS = [
     ("white",      (252, 252, 246), "minecraft:white_stained_glass"),
     ("rainbow",    None,            "minecraft:white_stained_glass"),
@@ -236,7 +246,21 @@ ILLUMAR_COLORS = [
     ("black",      "minecraft:black_dye"),
 ]
 
-# vanilla glass glint pixels on a full 16x16 face: two diagonal streaks near
+# In-game rainbow cycle order (RainbowLamp.RAINBOW_COLORS, lower-case names
+# matching COLORS / GLASS_RGB keys). The rainbow lamp icon plays one frame per
+# color so it matches the placed lamp's hard color switch.
+RAINBOW_ANIM_COLORS = [
+    "white", "light_gray", "gray", "black", "brown", "red", "orange",
+    "yellow", "lime", "green", "cyan", "light_blue", "blue", "purple",
+    "magenta", "pink",
+]
+# Default LampConfig.rainbowColorChangeInterval (ticks per color, 0.5 s).
+RAINBOW_LAMP_FRAMETIME = 10
+# Rainbow Illumar: flowing hue sweep frames + ticks per frame (interpolated).
+ILLUMAR_RAINBOW_FRAMES = 32
+ILLUMAR_RAINBOW_FRAMETIME = 2
+
+# Vanilla glass glint pixels on a full 16x16 face: two diagonal streaks near
 # the top-left and bottom-right corners (from vanilla glass.png)
 FACE_GLINTS = {(4, 2), (3, 3), (2, 4), (13, 12), (12, 13)}
 
@@ -271,11 +295,13 @@ def _ramp_color(t, ramp):
     return ramp[-1][1]
 
 
-def rainbow_rgb(x, y):
-    """Diagonal hue sweep across a face — a vivid, static rainbow glass."""
-    hue = ((x + y) / 30.0) % 1.0
-    r, g, b = colorsys.hsv_to_rgb(hue, 0.82, 1.0)
-    return int(r * 255), int(g * 255), int(b * 255)
+def stack_frames(frames):
+    """Stack square RGBA frames vertically into one animated-texture strip."""
+    w, h = frames[0].size
+    strip = Image.new("RGBA", (w, h * len(frames)), (0, 0, 0, 0))
+    for i, frame in enumerate(frames):
+        strip.paste(frame, (0, i * h))
+    return strip
 
 
 # illumar (荧光粉) icons.
@@ -309,8 +335,14 @@ ILLUMAR_TONES = [
 ]
 
 
+_DUST_TONES = None
+
+
 def _load_dust_tone_map():
     """Read the vanilla dust sprite into {(x, y): tone 0..6}."""
+    global _DUST_TONES
+    if _DUST_TONES is not None:
+        return _DUST_TONES
     src = Image.open(DUST_SRC).convert("RGBA")
     px = src.load()
     tones = {}
@@ -325,6 +357,7 @@ def _load_dust_tone_map():
                 if best_d is None or d < best_d:
                     best, best_d = i, d
             tones[(x, y)] = best
+    _DUST_TONES = tones
     return tones
 
 
@@ -371,8 +404,11 @@ def _ring_color(rgb, amount, near_white_scale):
     )
 
 
-def draw_illumar(rgb, cname):
-    """Vanilla glowstone-dust pile, dye-tinted, with a ProjectRed-style rim."""
+def draw_illumar(rgb, cname, phase=0.0):
+    """Vanilla glowstone-dust pile, dye-tinted, with a ProjectRed-style rim.
+
+    phase shifts the diagonal rainbow hue sweep (0..1) per animation frame.
+    """
     tones = _load_dust_tone_map()
     body = set(tones)
     ring_inner = _dilate(body) - body
@@ -382,7 +418,7 @@ def draw_illumar(rgb, cname):
     px = img.load()
 
     if cname == "rainbow":
-        hue_for = lambda x, y: ((x + y) / 30.0) % 1.0
+        hue_for = lambda x, y: ((x + y) / 30.0 + phase) % 1.0
         body_rgb = None
     else:
         r, g, b = [c / 255.0 for c in rgb]
@@ -473,12 +509,22 @@ def draw_shell_face(glass_rgb, cname, has_core=True):
                 alpha = GLASS_ALPHA_GLINT
             else:
                 alpha = GLASS_ALPHA_BODY
-            if cname == "rainbow":
-                r, g, b = rainbow_rgb(x, y)
-            else:
-                r, g, b = glass_rgb
+            r, g, b = glass_rgb
             px[x, y] = (r, g, b, alpha)
     return img
+
+
+def draw_shell_frames(cname, glass_rgb):
+    """Frames for a shell material.
+
+    Rainbow is animated: one frame per stained-glass color, in the same order
+    the placed RainbowLamp cycles through (RainbowLamp.RAINBOW_COLORS), so the
+    inventory icon hard-switches colors just like the real lamp. Others are a
+    single static frame.
+    """
+    if cname == "rainbow":
+        return [draw_shell_face(GLASS_RGB[c], c) for c in RAINBOW_ANIM_COLORS]
+    return [draw_shell_face(glass_rgb, cname)]
 
 
 # ---------------------------------------------------------------------------
@@ -601,6 +647,14 @@ def write_png(rel_path, img):
     img.save(path, optimize=True)
 
 
+def write_mcmeta(png_rel_path, frametime, interpolate=False):
+    """Attach an .mcmeta animation to a vertical frame strip PNG."""
+    animation = {"frametime": frametime}
+    if interpolate:
+        animation["interpolate"] = True
+    write_json(png_rel_path + ".mcmeta", {"animation": animation})
+
+
 # ---------------------------------------------------------------------------
 # Preview: software-render the 3D models in orthographic isometric projection
 # ---------------------------------------------------------------------------
@@ -698,7 +752,8 @@ def render_ortho(shape, shell_img, wick_img=None, size=64, ss=2):
     return out
 
 
-def build_preview(shell_images, empty_images, wick_img, illumar_images):
+def build_preview(shell_images, empty_images, wick_img, illumar_images,
+                  rainbow_lamp_frames=(), rainbow_illumar_frames=()):
     cell = 64
     gap = 5
     label_w = 100
@@ -706,7 +761,7 @@ def build_preview(shell_images, empty_images, wick_img, illumar_images):
     group_gap = 14
     states_per_shape = 2
     cols = len(SHAPES) * states_per_shape
-    footer_h = 58
+    footer_h = 96
 
     width = label_w + cols * (cell + gap) + len(SHAPES) * group_gap + gap
     height = header_h + len(COLORS) * (cell + gap) + gap + footer_h
@@ -720,7 +775,7 @@ def build_preview(shell_images, empty_images, wick_img, illumar_images):
            fill=(230, 200, 120), font=font)
     d.text((label_w, 26),
            "Columns: block / pillar / bar / sphere / patch pairs   "
-           "Rows: colors",
+           "Rows: colors   (rainbow shown at frame 0 = white)",
            fill=(160, 160, 168), font=font)
 
     def x_of(si, state):
@@ -747,6 +802,30 @@ def build_preview(shell_images, empty_images, wick_img, illumar_images):
         big = icon.resize((icon_sz, icon_sz), Image.NEAREST)
         merged = Image.alpha_composite(bg, big).convert("RGB")
         sheet.paste(merged, (6 + i * (icon_sz + 6), fy + 18))
+
+    # animated rainbow textures: frame swatches (full strips live in the pack)
+    ay = fy + 58
+    d.text((6, ay),
+           "Rainbow animation frames   lamp shell: 16 colors x {} ticks (hard switch)   "
+           "illumar: {} frames x {} ticks (interpolated)".format(
+               RAINBOW_LAMP_FRAMETIME, ILLUMAR_RAINBOW_FRAMES,
+               ILLUMAR_RAINBOW_FRAMETIME),
+           fill=(230, 200, 120), font=font)
+    sw = 16
+    sx = 6
+    for frame in rainbow_lamp_frames:
+        bg = Image.new("RGBA", (sw, sw), (32, 32, 36, 255))
+        cell_img = Image.alpha_composite(
+            bg, frame.resize((sw, sw), Image.NEAREST)).convert("RGB")
+        sheet.paste(cell_img, (sx, ay + 14))
+        sx += sw + 2
+    sx += 12
+    for frame in rainbow_illumar_frames[::8]:
+        bg = Image.new("RGBA", (sw, sw), (32, 32, 36, 255))
+        cell_img = Image.alpha_composite(
+            bg, frame.resize((sw, sw), Image.NEAREST)).convert("RGB")
+        sheet.paste(cell_img, (sx, ay + 14))
+        sx += sw + 2
 
     sheet.save(PREVIEW_PATH)
     return PREVIEW_PATH
@@ -776,20 +855,29 @@ def main():
 
     shell_images = {}
     empty_images = {}
+    rainbow_lamp_frames = []
     for cname, _rgb, _key in COLORS:
         shell_rgb = GLASS_RGB.get(cname)
-        shell = draw_shell_face(shell_rgb, cname, has_core=True)
-        shell_images[cname] = shell
+        shell_frames = draw_shell_frames(cname, shell_rgb)
+        if cname == "rainbow":
+            rainbow_lamp_frames = shell_frames
+        shell_images[cname] = shell_frames[0]
         shell_res = "{}:block/shell_face_{}".format(NAMESPACE, cname)
-        write_png("assets/{}/textures/block/shell_face_{}.png".format(
-            NAMESPACE, cname), shell)
+        shell_rel = "assets/{}/textures/block/shell_face_{}.png".format(
+            NAMESPACE, cname)
+        write_png(shell_rel, stack_frames(shell_frames))
+        if len(shell_frames) > 1:
+            write_mcmeta(shell_rel, RAINBOW_LAMP_FRAMETIME)
         block_atlas_sources.append({"type": "single", "resource": shell_res})
 
-        empty_shell = draw_shell_face(shell_rgb, cname, has_core=False)
-        empty_images[cname] = empty_shell
+        empty_frames = draw_shell_frames(cname, shell_rgb)
+        empty_images[cname] = empty_frames[0]
         empty_res = "{}:block/shell_face_{}_empty".format(NAMESPACE, cname)
-        write_png("assets/{}/textures/block/shell_face_{}_empty.png".format(
-            NAMESPACE, cname), empty_shell)
+        empty_rel = "assets/{}/textures/block/shell_face_{}_empty.png".format(
+            NAMESPACE, cname)
+        write_png(empty_rel, stack_frames(empty_frames))
+        if len(empty_frames) > 1:
+            write_mcmeta(empty_rel, RAINBOW_LAMP_FRAMETIME)
         block_atlas_sources.append({"type": "single", "resource": empty_res})
 
     # 2) orthographic models per (shape, color): wick+shell vs empty shell
@@ -833,14 +921,28 @@ def main():
     #    item key (illumar_<color>).
     illumar_images = {}
     illumar_by_dye = {}
+    rainbow_illumar_frames = []
     rgb_by_color = {c: rgb for c, rgb, _k in COLORS}
     for cname, dye in ILLUMAR_COLORS:
-        img = draw_illumar(rgb_by_color[cname], cname)
-        illumar_images[cname] = img
+        if cname == "rainbow":
+            # animated hue sweep: one strip, frame 0 == static icon
+            frames = [
+                draw_illumar(rgb_by_color[cname], cname,
+                             phase=i / float(ILLUMAR_RAINBOW_FRAMES))
+                for i in range(ILLUMAR_RAINBOW_FRAMES)
+            ]
+            rainbow_illumar_frames = frames
+            img = stack_frames(frames)
+            illumar_images[cname] = frames[0]
+        else:
+            img = draw_illumar(rgb_by_color[cname], cname)
+            illumar_images[cname] = img
         tex_name = "illumar_{}".format(cname)
         tex_res = "{}:item/{}".format(NAMESPACE, tex_name)
-        write_png("assets/{}/textures/item/{}.png".format(NAMESPACE, tex_name),
-                  img)
+        tex_rel = "assets/{}/textures/item/{}.png".format(NAMESPACE, tex_name)
+        write_png(tex_rel, img)
+        if cname == "rainbow":
+            write_mcmeta(tex_rel, ILLUMAR_RAINBOW_FRAMETIME, interpolate=True)
         item_atlas_sources.append({"type": "single", "resource": tex_res})
         write_json(
             "assets/{}/models/item/{}.json".format(NAMESPACE, tex_name),
@@ -926,7 +1028,9 @@ def main():
                 arc = os.path.relpath(full, BUILD).replace(os.sep, "/")
                 zf.write(full, arc)
 
-    preview = build_preview(shell_images, empty_images, wick_img, illumar_images)
+    preview = build_preview(shell_images, empty_images, wick_img,
+                            illumar_images, rainbow_lamp_frames,
+                            rainbow_illumar_frames)
 
     print("Resource pack generated:")
     print("  ", os.path.relpath(ZIP_PATH, HERE))

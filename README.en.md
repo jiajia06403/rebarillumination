@@ -82,7 +82,7 @@ python assets/generate_item_resource_pack.py
 # Output: assets/build/RebarIlluminationIcons.zip
 ```
 
-The pack distinguishes cored / empty shells and the rainbow state, overrides Illumar icons, and makes guide navigation icons show the matching lamp shape. Without the pack, icons fall back to vanilla items and all functionality still works.
+The pack distinguishes cored / empty shells and the rainbow state, overrides Illumar icons, and makes guide navigation icons show the matching lamp shape. Rainbow lamp icons and Rainbow Illumar are animated textures (the icon cycles through the same 16 stained-glass colors as the placed lamp; Rainbow Illumar flows through a shifting hue gradient). Without the pack, icons fall back to vanilla items and all functionality still works.
 
 ### 🔄 Legacy Compatibility
 
