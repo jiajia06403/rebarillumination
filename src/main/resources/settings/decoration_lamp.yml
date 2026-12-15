@@ -3,6 +3,7 @@ lamp-fault-tick-interval: 1
 right-click-fix-chance: 0.05
 rainbow-color-change-interval: 10
 wind-charge-toggle: true
+wind-charge-toggle-radius: 2.4
 core-unlit-block-data:
   'minecraft:sea_lantern': 'minecraft:netherite_block'
   'minecraft:glowstone': 'minecraft:terracotta'

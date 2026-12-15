@@ -67,7 +67,8 @@ Rebar Illumination 是 Rebar 框架的一个附属组件，为 Minecraft 提供�
 | `lamp-fault-tick-interval` | `1` | 灯具方块的统一 tick 间隔（彩虹灯实际取它与换色间隔的较小值），最小 1 |
 | `right-click-fix-chance` | `0.05` | 故障状态下空手右键一次性修好的概率（0–1） |
 | `rainbow-color-change-interval` | `10` | 彩虹灯换色间隔（tick） |
-| `wind-charge-toggle` | `true` | 风弹命中灯具时是否切换开关 |
+| `wind-charge-toggle` | `true` | 风弹命中时是否切换范围内灯具的开关 |
+| `wind-charge-toggle-radius` | `2.4` | 风弹切换灯具的球体半径（格，以爆点为球心），默认对应原版玩家风弹风爆范围；旋风人风弹按威力比放大 2.5 倍，取值 1–16 |
 | `core-unlit-block-data` | 见 `decoration_lamp.yml` | 灯芯熄灭态映射：键为 Minecraft 物品 / 方块 ID（如 `minecraft:sea_lantern`，兼容枚举名），值为 BlockData 字符串（支持 `lit=false` 等方块状态）。整个节不存在时使用内置映射；节存在时严格按条目生效，删除某条目后该灯芯熄灭时不显示 |
 | `debug` | `false` | 调试模式：开启后在日志输出 `[DEBUG]` 前缀的临时故障 / 换芯 / 开关切换等调试信息（仅排查问题用） |
 

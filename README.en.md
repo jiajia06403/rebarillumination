@@ -67,7 +67,8 @@ Plugin configuration files are located in `plugins/Rebar/settings/rebarilluminat
 | `lamp-fault-tick-interval` | `1` | Shared tick interval for lamp blocks (rainbow lamps use the smaller of this and the color change interval), min 1 |
 | `right-click-fix-chance` | `0.05` | Chance an empty-hand right-click instantly fixes a faulty lamp (0–1) |
 | `rainbow-color-change-interval` | `10` | Rainbow lamp color change interval (ticks) |
-| `wind-charge-toggle` | `true` | Whether Wind Charges toggle lamps when hitting them |
+| `wind-charge-toggle` | `true` | Whether Wind Charges toggle lamps in range |
+| `wind-charge-toggle-radius` | `2.4` | Sphere radius (blocks, centered on the burst) in which lamps are toggled; default matches the vanilla player Wind Charge burst. Breeze wind charges are scaled by 2.5×; valid range 1–16 |
 | `core-unlit-block-data` | See `decoration_lamp.yml` | Core unlit-state mapping: key is a Minecraft item / block ID (e.g. `minecraft:sea_lantern`, enum names also accepted), value is a BlockData string (supports states such as `lit=false`). If the whole section is absent the built-in mapping is used; if present, only listed entries apply and a removed core shows no core when unlit |
 | `debug` | `false` | Debug mode: when enabled, logs `[DEBUG]`-prefixed messages (faults, core swaps, toggles, etc.) for troubleshooting only |
 

@@ -54,6 +54,15 @@ object LampConfig {
     }
 
     /**
+     * 风弹切换灯具的半径（格），以爆点为球心、方块中心在球体内即切换。
+     * 默认 2.4，对应原版玩家风弹威力 1.2 的风爆范围（威力 × 2）；
+     * 旋风人风弹（威力 3.0）按威力比 2.5 倍放大为 6.0 格。取值范围 1.0–16.0。
+     */
+    val windChargeToggleRadius: Double by lazy {
+        section().get("wind-charge-toggle-radius", ConfigAdapter.DOUBLE, 2.4).coerceIn(1.0, 16.0)
+    }
+
+    /**
      * 灯芯熄灭态映射（`core-unlit-block-data` 子节）。
      *
      * 键为灯芯对应的 Minecraft 物品 / 方块 ID（如 `minecraft:sea_lantern`，也兼容
