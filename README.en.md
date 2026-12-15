@@ -72,6 +72,7 @@ Plugin configuration files are located in `plugins/Rebar/settings/rebarilluminat
 | `rainbow-color-change-interval` | `10` | Rainbow lamp color change interval (ticks) |
 | `wind-charge-toggle` | `true` | Whether Wind Charges toggle lamps when hitting them |
 | `core-unlit-block-data` | See `decoration_lamp.yml` | Core unlit-state mapping: key is a Minecraft item / block ID (e.g. `minecraft:sea_lantern`, enum names also accepted), value is a BlockData string (supports states such as `lit=false`). If the whole section is absent the built-in mapping is used; if present, only listed entries apply and a removed core shows no core when unlit |
+| `debug` | `false` | Debug mode: when enabled, logs `[DEBUG]`-prefixed messages (faults, core swaps, toggles, etc.) for troubleshooting only |
 
 Configuration is read at startup; restart or reload the server after changes.
 

@@ -66,7 +66,6 @@ object LampRecipeListener : Listener {
         val (color, core) = LampVariants.variantOf(lamp) ?: return
         val shape = shapeOf(lamp) ?: return
 
-
         // 同属性等于「无变化」时把结果置空，避免玩家白白消耗原料（改色前的实现靠「排除同色原料」达到同样效果）。
         val newResult: ItemStack? = when {
             rawKey.key.startsWith(RECOLOR_PREFIX) -> {

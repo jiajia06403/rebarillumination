@@ -72,6 +72,7 @@ Rebar Illumination 是 Rebar 框架的一个附属组件，为 Minecraft 提供�
 | `rainbow-color-change-interval` | `10` | 彩虹灯换色间隔（tick） |
 | `wind-charge-toggle` | `true` | 风弹命中灯具时是否切换开关 |
 | `core-unlit-block-data` | 见 `decoration_lamp.yml` | 灯芯熄灭态映射：键为 Minecraft 物品 / 方块 ID（如 `minecraft:sea_lantern`，兼容枚举名），值为 BlockData 字符串（支持 `lit=false` 等方块状态）。整个节不存在时使用内置映射；节存在时严格按条目生效，删除某条目后该灯芯熄灭时不显示 |
+| `debug` | `false` | 调试模式：开启后在日志输出 `[DEBUG]` 前缀的临时故障 / 换芯 / 开关切换等调试信息（仅排查问题用） |
 
 配置在启动时读取，修改后需重启或重载服务器生效。
 
