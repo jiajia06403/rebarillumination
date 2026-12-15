@@ -24,7 +24,7 @@ Rebar Illumination is an addon for the Rebar framework that provides a rich colo
 - **Rainbow Lamp**: Cycles through colors in spectral order
 - **Guide Recipe Pages**: Browse lamps by shape in the Rebar Guide and open a text-based recipe page tailored to each shape
 - **Optional Resource Pack Icons**: A generator script in the repo builds 3D item icons for lamps and Illumar (purely optional)
-- **Note**: Lamps are **decorative lighting** and do not emit real light; the vanilla light engine only has light levels and does not support colored light. A client-side shader pack can make lamps *visually* glow, but this does not affect ambient light levels. [LambDynamicLights](https://modrinth.com/mod/lambdynamiclights) (LDL) is likewise a **client-side mod**: it only lights up held/dropped luminous items and burning entities, so placed lamps usually will **not** glow from it. To actually light up the surroundings, a protocol-based server-side dynamic light solution is required.
+- **Note**: Lamps are **decorative lighting** and do not emit real light; the vanilla light engine only has light levels and does not support colored light. Players can install a client-side shader pack (e.g. ComplementaryShader) or mod (e.g. [LambDynamicLights](https://modrinth.com/mod/lambdynamiclights)) to make lamps *visually* glow, but this does not affect ambient light levels.
 
 ### 📦 Installation
 
@@ -32,15 +32,14 @@ Rebar Illumination is an addon for the Rebar framework that provides a rich colo
 2. Place `RebarIllumination.jar` in your server's `plugins` directory
 3. Restart your server
 
-### 🧪 Available Cores (23)
+### 🧪 Available Cores
 
 | Group | Core Blocks |
 |---|---|
-| Light-emitting blocks (10) | Sea Lantern, Glowstone, Jack o'Lantern, Ochre Froglight, Pearlescent Froglight, Verdant Froglight, Shroomlight, Block of Redstone, Block of Lapis Lazuli, Block of Emerald |
-| Copper Bulb family (8) | Copper Bulb, Exposed Copper Bulb, Weathered Copper Bulb, Oxidized Copper Bulb, and the waxed variant of each of the 4 |
-| Others (5) | Redstone Lamp, Crying Obsidian, Magma Block, Block of Amethyst, Sculk |
+| Standard light sources | Sea Lantern, Glowstone, Jack o'Lantern, Ochre Froglight, Pearlescent Froglight, Verdant Froglight, Shroomlight, Redstone Lamp, Copper Bulb (all oxidation and waxed variants supported) |
+| Other supported | Block of Redstone, Block of Lapis Lazuli, Block of Emerald, Crying Obsidian, Magma Block, Block of Amethyst, Sculk |
 
-The core determines the block shown inside the lamp when lit / unlit (for example, Redstone Lamp and Copper Bulbs use the same block with `lit=false` for the unlit state); faulty lamps always show a Block of Redstone. A lamp without a core is only an empty shell.
+Different cores have different unlit-state appearances, currently hardcoded. Faulty lamps always show a Block of Redstone. A lamp without a core is only an empty shell.
 
 ### 🎮 Usage
 
