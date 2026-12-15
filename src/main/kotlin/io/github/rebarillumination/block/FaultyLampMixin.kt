@@ -22,6 +22,7 @@ import kotlin.random.Random
  *
  * 状态存放在 [FaultState] 中（由实现方持有实例），本接口只负责行为。
  * 配置项统一由 [LampConfig] 提供，PDC 键统一由 [LampKeys] 提供。
+ * 随机（自然）触发当前未启用，见 review.md 的 C 类待决策项。
  */
 interface FaultyLamp {
     val block: Block
@@ -123,6 +124,8 @@ interface FaultyLamp {
 
     private fun enableFaultyMode(player: Player) {
         isFaulty = true
+        // 手动故障不设结束时刻；清掉旧存档可能残留的 endTick，避免刚敲出就立即到期。
+        fault.endTick = 0L
         LampConfig.debugLog { "玩家 ${player.name} 用燧石触发故障 @ ${block.location}" }
         val displayLoc = getDisplayEntityLocation()
         player.playSound(displayLoc, Sound.BLOCK_REDSTONE_TORCH_BURNOUT, 1.0f, 0.8f)
@@ -147,25 +150,21 @@ interface FaultyLamp {
         updateDisplayEntities()
     }
 
-    /** 由基类 tick 调用：随机故障的触发与到期恢复。 */
+    /**
+     * 由基类 tick 调用：只处理**限时故障**到期自动恢复（`active && endTick > 0`）。
+     *
+     * 手动用燧石敲出的故障 `endTick == 0`，不会自行恢复，需玩家用荧石粉或空手右键修复。
+     * 旧版本遗留的随机故障（`active == true` 且 `endTick > 0`）到期时一并清除 `active` 与 `endTick`，
+     * 并刷新展示，避免出现「WAILA 仍显示故障、外观已恢复点亮」的割裂状态。
+     * 自然触发（随机故障）已移出当前实现，方案见 review.md 的 C 类待决策项。
+     */
     fun tickFaultyMode() {
-        if (!isLit || !isFaulty) return
-        val currentTick = block.world.gameTime
-
-        if (fault.isFaulting) {
-            if (currentTick >= fault.endTick) {
-                fault.endTick = 0
-                updateDisplayEntities()
-            }
-            return
-        }
-
-        if (Random.nextDouble() <= LampConfig.faultChance) {
-            val duration = Random.nextInt(LampConfig.minFaultDuration, LampConfig.maxFaultDuration + 1)
-            fault.endTick = currentTick + duration * LampConfig.lampFaultTickInterval.toLong()
-            updateDisplayEntities()
-        }
+        if (!fault.isFaulting) return
+        if (block.world.gameTime < fault.endTick) return
+        fault.clear()
+        updateDisplayEntities()
     }
 
-    fun isCurrentlyFaulty(): Boolean = fault.isFaulting
+    /** 是否应显示故障外观：手动敲出与限时故障都属于故障中（统一按 [fault.active] 判断）。 */
+    fun isCurrentlyFaulty(): Boolean = fault.active
 }

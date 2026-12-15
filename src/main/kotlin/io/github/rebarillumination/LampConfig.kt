@@ -33,24 +33,9 @@ object LampConfig {
         runCatching { RebarIlluminationAddon.instance.logger.info("[DEBUG] ${message()}") }
     }
 
-    /** 故障检测的 tick 间隔（同时作为灯方块的统一 tick 间隔）。越小越灵敏、开销越大。默认 2。 */
+    /** 灯具方块的统一 tick 间隔（彩虹灯实际取它与换色间隔的较小值）。越小越灵敏、开销越大。默认 2。 */
     val lampFaultTickInterval: Int by lazy {
         section().get("lamp-fault-tick-interval", ConfigAdapter.INTEGER, 2).coerceAtLeast(1)
-    }
-
-    /** 每次故障检测触发随机故障的概率（0–1）。默认 0.02。 */
-    val faultChance: Double by lazy {
-        section().get("fault-chance", ConfigAdapter.DOUBLE, 0.02).coerceIn(0.0, 1.0)
-    }
-
-    /** 随机故障的最短持续时间，单位为「检测次数」（乘以 [lampFaultTickInterval] 得 tick 数）。默认 1。 */
-    val minFaultDuration: Int by lazy {
-        section().get("min-fault-duration", ConfigAdapter.INTEGER, 1).coerceAtLeast(1)
-    }
-
-    /** 随机故障的最长持续时间，单位同上。默认 20。 */
-    val maxFaultDuration: Int by lazy {
-        section().get("max-fault-duration", ConfigAdapter.INTEGER, 20).coerceAtLeast(minFaultDuration)
     }
 
     /** 故障状态下空手右键一次性修好的概率（0–1）。默认 0.05。 */

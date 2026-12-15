@@ -20,7 +20,7 @@ Rebar Illumination is an addon for the Rebar framework that provides a rich colo
 - **18 Appearances**: 16 dye colors + Rainbow Lamp + Colorless Lamp
 - **Swappable Cores**: 23 core blocks + an empty shell state; newly crafted lamps have no core and can be cored, recored, or uncored at any time
 - **Interactive Control**: Sneak + Right Click to toggle lamp state; Wind Charges hitting a lamp also toggle it
-- **Faulty Mode**: Random blinking state, triggered manually or occurring naturally by chance
+- **Faulty Mode**: Triggered by right-clicking with Flint (the core shows a Block of Redstone); fixed with same-colored Illumar or empty-hand right-click by chance
 - **Rainbow Lamp**: Cycles through colors in spectral order
 - **Guide Recipe Pages**: Browse lamps by shape in the Rebar Guide and open a text-based recipe page tailored to each shape
 - **Optional Resource Pack Icons**: A generator script in the repo builds 3D item icons for lamps and Illumar (purely optional)
@@ -64,10 +64,7 @@ Plugin configuration files are located in `plugins/Rebar/settings/rebarilluminat
 
 | Option | Default | Description |
 |---|---|---|
-| `lamp-fault-tick-interval` | `1` | Tick interval for fault checks (also the shared lamp tick interval), min 1 |
-| `fault-chance` | `0.05` | Chance per fault check to trigger a spontaneous fault (0–1) |
-| `min-fault-duration` | `2` | Minimum fault duration (in checks) |
-| `max-fault-duration` | `10` | Maximum fault duration (in checks) |
+| `lamp-fault-tick-interval` | `1` | Shared tick interval for lamp blocks (rainbow lamps use the smaller of this and the color change interval), min 1 |
 | `right-click-fix-chance` | `0.05` | Chance an empty-hand right-click instantly fixes a faulty lamp (0–1) |
 | `rainbow-color-change-interval` | `10` | Rainbow lamp color change interval (ticks) |
 | `wind-charge-toggle` | `true` | Whether Wind Charges toggle lamps when hitting them |

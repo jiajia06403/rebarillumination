@@ -157,7 +157,8 @@ abstract class AbstractLampBlock(
         LampVariants.colorFromPdc(pdc)?.let { applyColor(it) }
         LampVariants.coreFromPdc(pdc)?.let { lampCore = it }
         isLit = pdc.get(LampKeys.IS_LIT, PersistentDataType.BOOLEAN) ?: true
-        facing = pdc.get(LampKeys.FACING, PersistentDataType.STRING)?.let { BlockFace.valueOf(it) } ?: BlockFace.UP
+        facing = pdc.get(LampKeys.FACING, PersistentDataType.STRING)
+            ?.let { runCatching { BlockFace.valueOf(it) }.getOrNull() } ?: BlockFace.UP
         readPersistentData(pdc)
         fault.load(
             pdc.get(LampKeys.IS_FAULTY, PersistentDataType.BOOLEAN) ?: false,
@@ -484,7 +485,8 @@ abstract class AbstractLampBlock(
 
     override fun tick() {
         // tick 仅对已加载区块生效，区块回载后自动恢复，无需额外重启逻辑。
-        if (isFaulty) tickFaultyMode()
+        // 故障 tick 必须无条件调用：限时故障到期时要能自动清除，不能只在 isFaulty 时进入。
+        tickFaultyMode()
         if (isRainbow) tickRainbow()
     }
 

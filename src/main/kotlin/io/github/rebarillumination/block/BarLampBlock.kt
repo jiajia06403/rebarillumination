@@ -40,7 +40,7 @@ class BarLampBlock(
 
     override fun readPersistentData(pdc: PersistentDataContainer) {
         horizontalFacing = pdc.get(LampKeys.BAR_HORIZONTAL_FACING, PersistentDataType.STRING)
-            ?.let { BlockFace.valueOf(it) } ?: BlockFace.NORTH
+            ?.let { runCatching { BlockFace.valueOf(it) }.getOrNull() } ?: BlockFace.NORTH
     }
 
     override fun writePersistentData(pdc: PersistentDataContainer) {

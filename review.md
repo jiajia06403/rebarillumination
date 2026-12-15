@@ -6,49 +6,7 @@
 
 ---
 
-## 1. 待修复问题（2026-12-15 审查）
-
-### P1（高）随机故障无法自然触发，故障到期状态不一致
-
-- 位置：`src/main/kotlin/io/github/rebarillumination/block/AbstractLampBlock.kt:487`、
-  `src/main/kotlin/io/github/rebarillumination/block/FaultyLampMixin.kt:152`
-- 现象：
-  - `AbstractLampBlock.tick()` 仅在 `isFaulty` 时调用 `tickFaultyMode()`；而 `tickFaultyMode()`
-    开头 `if (!isLit || !isFaulty) return`，随机触发分支位于其后。`fault.active` 只可能由燧石或该分支置位
-    → 正常灯永远不会进入随机故障，`fault-chance` / `min-fault-duration` / `max-fault-duration` 实际失效。
-  - 随机触发分支只写 `fault.endTick`，不置 `fault.active`；到期时只把 `endTick` 归零、未 `fault.clear()`。
-    灯逻辑上仍为 `isFaulty=true`（WAILA 显示故障中、潜行无法开关、燧石无法再次敲出），
-    但 `isCurrentlyFaulty()` 已为 false，外观恢复点亮；且 `active` 会随 PDC 落盘跨重启保留。
-- 方案：
-  - `tick()` 无条件调用 `tickFaultyMode()`。
-  - `tickFaultyMode()` 内改为三态：
-    1. `fault.active && fault.isFaulting`：`currentTick >= endTick` 时 `fault.clear()` 并刷新展示；
-    2. `!fault.active`：按 `faultChance` 掷骰，命中则 `fault.active = true` 并写入 `endTick`，刷新展示；
-    3. `fault.active && endTick == 0`（燧石手动故障）：直接 return，等玩家修复。
-  - 验收：`fault-chance` 调高后放置灯，观察随机进入 / 到期恢复故障，且恢复后 WAILA、潜行开关、燧石触发均正常。
-
-### P2（低）指南按钮死分支：未研究提示 lore 永不显示
-
-- 位置：`src/main/kotlin/io/github/rebarillumination/guide/LampVariantButton.kt:86`
-- 现象：`if (player.guideHints && !player.canCraft(schema))` 恒为假——第 56 行已对 `!canCraft` 提前 return，
-  该 lore 提示为死代码。
-- 方案：确认预期条件（若提示用于「已可合成」或其它状态），改为对应条件；若不需要则删除该分支。
-
-### P3（低）朝向读取缺少容错
-
-- 位置：`src/main/kotlin/io/github/rebarillumination/block/AbstractLampBlock.kt:160`、
-  `src/main/kotlin/io/github/rebarillumination/block/BarLampBlock.kt:47`
-- 现象：`BlockFace.valueOf(...)` 对损坏 / 非法 PDC 字符串会抛异常，阻断方块加载。
-- 方案：`runCatching { BlockFace.valueOf(it) }.getOrNull() ?: BlockFace.UP`（BarLamp 回退 `NORTH`）。
-
-### P4（低）配置资源文件末尾缺换行符
-
-- 位置：`src/main/resources/settings/decoration_lamp.yml`
-- 方案：文件末尾补 `\n`（不影响 YAML 解析，纯格式）。
-
----
-
-## 2. 待改进（架构，低优先）
+## 1. 待改进（架构，低优先）
 
 - **B1：拆分 `LampShape` 的配方图案**
   - 现状：`LampShape`（`LampKeys.kt`）构造器同时带形状身份（`blockKeyPrefix` / `blockClass` /
@@ -75,7 +33,7 @@
 
 ---
 
-## 3. 待决策（产品，未动）
+## 2. 待决策（产品，未动）
 
 - **C2：更多形状（吊灯 / 霓虹灯管等）**（调光部分已删除；真实光照已删除）
   - 单形状接入成本：`LampShape` 枚举 + Block / Item 类（几何 transform）+ 配方图案
@@ -88,3 +46,35 @@
   - 配方影响：每新增 1 形状约 +60 条（单图案）/+78 条（双图案）配方，与 A2 联动；
     新增后需复测配方书 T1–T3、T6 分组展示。
   - 待定：形状清单；无资源包时是否允许回退原版材质外观；碰撞 / 命中盒要求。
+
+- **C3：自然触发故障模式（随机故障 + 限时自动恢复）**
+  - 背景：原实现有 `fault-chance` / `min-fault-duration` / `max-fault-duration` 三项配置与
+    `tick()` 内的掷骰分支，但分支被 `tickFaultyMode()` 开头的 `!isFaulty` 早退挡住，正常灯永远进不去；
+    且命中时只写 `fault.endTick` 不置 `fault.active`，到期只清 `endTick` 不清 `active`，
+    导致 WAILA / 交互仍按故障处理、外观却已恢复。P1 修复时已将随机触发与三项配置整体移出当前实现，
+    仅保留「`fault.active && endTick > 0` 到期 `fault.clear()` 并刷新展示」的限时恢复逻辑；
+    手动燧石故障 `endTick == 0`、不自动恢复。若重新引入自然触发，需先把以下问题定下来：
+  - 触发条件：
+    - 是否只对「点亮 + 已装灯芯」的灯生效？关灯 / 空芯外壳是否跳过？
+    - 彩虹灯是否参与？故障期间是否暂停彩虹换色、修复后按当前 gameTime 续上？
+    - 是否按维度 / 形状 / 灯芯类型 / 亮度状态限制或设白名单？创造服展示用灯是否默认豁免？
+  - 概率与时长：
+    - 采用「每灯每次 tick 独立掷骰」还是全局抽样（如每秒随机挑 N 盏），避免大型灯阵 TPS 抖动；
+    - 是否恢复 `fault-chance`（每次检测概率）、`min-fault-duration` / `max-fault-duration`
+      （单位：检测次数，实际 tick 数 = 次数 × `lamp-fault-tick-interval`），默认值与 `coerceIn` 范围；
+    - `fault-chance: 0` 是否等价于完全关闭自然故障（并以此作为运维开关）。
+  - 状态机与持久化：
+    - 触发时必须同时写 `active = true` 与 `endTick`，到期用 `fault.clear()` 一次清空并 `updateDisplayEntities()`；
+    - 手动故障（`endTick == 0`）与限时故障（`endTick > 0`）的区分已在 `FaultState.isFaulting` 保留；
+    - 用世界 `gameTime` 还是绝对时间戳？区块卸载 / 服务器重启期间时间流逝，回载后是立即到期还是续期；
+    - 旧存档中 `active == true && endTick == 0` 一律视为手动故障，不自动恢复。
+  - 玩家交互与表现：
+    - 自然故障期间的交互是否与手动故障完全一致（燧石无效、潜行禁开关、换芯拦截、空手概率修复、
+      对应颜色荧石粉必修）？修复者是否需要提示「这是自然故障」？
+    - 故障外观已统一按 `fault.active` 显示红石块，自然故障无需额外外观分支；
+      触发瞬间是否需要粒子 / 音效反馈，还是只在进入时播放一次；
+    - WAILA 是否区分手动故障与自然故障（或显示剩余时间）。
+  - 验收与兼容：
+    - 重新加回 3 个配置键到 `decoration_lamp.yml` / `LampConfig` / 中英 README；
+    - 验收：调高 `fault-chance` 后放置点亮的灯，观察随机进入故障 → 到期后 WAILA、潜行开关、燧石再触发、
+      红石块 / 灯芯外观均恢复正常；手动故障不自动恢复；重启 / 回载后状态一致。

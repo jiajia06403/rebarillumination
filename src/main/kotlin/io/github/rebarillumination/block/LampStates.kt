@@ -15,20 +15,20 @@ package io.github.rebarillumination.block
 
 /** 故障模式状态。 */
 class FaultState {
-    /** 是否处于故障模式（燧石敲出，或随机触发）。 */
+    /** 是否处于故障模式（燧石敲出手动故障，或旧版本遗留的限时故障）。 */
     var active: Boolean = false
 
-    /** 当前随机故障的结束时刻（世界 gameTime）；0 表示没有进行中的随机故障。 */
+    /** 限时故障的结束时刻（世界 gameTime）；0 表示手动故障，不会自行恢复。 */
     var endTick: Long = 0L
 
-    /** 是否有正在进行中的随机故障（手动敲出的故障没有结束时刻，不会自行恢复）。 */
+    /** 是否是尚未到期的限时故障（手动敲出的故障没有结束时刻，不会自行恢复）。 */
     val isFaulting: Boolean
         get() = active && endTick > 0
 
-    /** 从持久化数据恢复。 */
+    /** 从持久化数据恢复；非故障态不应携带结束时刻（旧版本可能遗留），归一化为 0。 */
     fun load(active: Boolean, endTick: Long) {
         this.active = active
-        this.endTick = endTick
+        this.endTick = if (active) endTick else 0L
     }
 
     /** 清除故障（含结束时刻）。 */

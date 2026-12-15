@@ -80,12 +80,12 @@ class LampVariantButton(private val stack: ItemStack) : AbstractBoundItem() {
                 builder.clearLore()
                 builder.lore(lore)
             }
+            if (player.guideHints) {
+                builder.lore(Component.translatable("rebar.guide.button.item.hints.unresearched"))
+            }
             return builder
         }
 
-        if (player.guideHints && !player.canCraft(schema)) {
-            builder.lore(Component.translatable("rebar.guide.button.item.hints.unresearched"))
-        }
         return builder
     }
 
