@@ -180,14 +180,27 @@ object RebarIlluminationRecipes {
     private fun vanillaChoice(material: Material): ItemChoice =
         ItemChoice.builder().addFuzzy(ItemTypeWrapper(material)).build()
 
+    /**
+     * 派生配方（改色 / 洗白 / 换灯芯 / 取芯）的配方书分组名。
+     *
+     * 同 group + 同 [CraftingBookCategory] 的配方在客户端配方书合并为每形状 1 个轮播按钮
+     * （同原版羊毛染色机制）；灯具本体配方保持不分组，逐色可点。
+     */
+    private fun derivedGroup(shape: LampShape): String = "${shape.blockKeyPrefix}_derived"
+
     /** 注册一条无序 Rebar 配方，原料用 [ItemChoice] 直接描述。 */
-    private fun registerShapeless(key: NamespacedKey, result: ItemStack, ingredients: List<ItemChoice>) {
+    private fun registerShapeless(
+        key: NamespacedKey,
+        result: ItemStack,
+        ingredients: List<ItemChoice>,
+        group: String
+    ) {
         ShapelessRecipeType.addRecipe(
             ShapelessRebarRecipe(
                 ingredients,
                 FluidOrItem.Item(result),
                 CraftingBookCategory.MISC,
-                "",
+                group,
                 key
             )
         )
@@ -212,7 +225,8 @@ object RebarIlluminationRecipes {
                 registerShapeless(
                     LampKeys.recolorRecipeKey(shape, target),
                     result,
-                    listOf(choiceOf(illumarSchema), sourceChoice)
+                    listOf(choiceOf(illumarSchema), sourceChoice),
+                    derivedGroup(shape)
                 )
                 recolorRecipes++
             }
@@ -232,7 +246,8 @@ object RebarIlluminationRecipes {
             registerShapeless(
                 LampKeys.washRecipeKey(shape),
                 result,
-                listOf(vanillaChoice(Material.WATER_BUCKET), sourceChoice)
+                listOf(vanillaChoice(Material.WATER_BUCKET), sourceChoice),
+                derivedGroup(shape)
             )
             washRecipes++
         }
@@ -258,7 +273,8 @@ object RebarIlluminationRecipes {
                 registerShapeless(
                     LampKeys.recoreRecipeKey(shape, core),
                     result,
-                    listOf(sourceChoice, vanillaChoice(material))
+                    listOf(sourceChoice, vanillaChoice(material)),
+                    derivedGroup(shape)
                 )
                 recoreRecipes++
             }
@@ -276,7 +292,12 @@ object RebarIlluminationRecipes {
             val sourceChoice = lampSourceChoiceOf(shape) ?: return@forEach
             // 占位结果（白色 + 无灯芯）；实际颜色由监听器按输入灯覆盖。
             val result = LampVariants.variantStack(shape, LampColor.WHITE, LampCore.EMPTY) ?: return@forEach
-            registerShapeless(LampKeys.uncoreRecipeKey(shape), result, listOf(sourceChoice))
+            registerShapeless(
+                LampKeys.uncoreRecipeKey(shape),
+                result,
+                listOf(sourceChoice),
+                derivedGroup(shape)
+            )
             uncoreRecipes++
         }
     }
