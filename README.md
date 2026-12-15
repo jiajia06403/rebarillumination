@@ -39,7 +39,7 @@ Rebar Illumination 是 Rebar 框架的一个附属组件，为 Minecraft 提供�
 | 常规光源 | 海晶灯、萤石、南瓜灯、赭黄蛙鸣灯、珠光蛙鸣灯、青翠蛙鸣灯、菌光体、红石灯、铜灯（不同锈蚀程度与打蜡变体都支持） |
 | 其它支持 | 红石块、青金石块、绿宝石块、哭泣的黑曜石、岩浆块、紫水晶块、幽匿块 |
 
-不同灯芯熄灭态的样式不同，目前是硬编码的。故障态统一显示红石块。灯具在未装灯芯时只有外壳。
+不同灯芯熄灭态的样式可通过配置 `core-unlit-block-data` 自定义；整个配置节不存在时回退到内置映射。故障态统一显示红石块。灯具在未装灯芯时只有外壳。
 
 ### 🎮 使用方法
 
@@ -71,6 +71,7 @@ Rebar Illumination 是 Rebar 框架的一个附属组件，为 Minecraft 提供�
 | `right-click-fix-chance` | `0.05` | 故障状态下空手右键一次性修好的概率（0–1） |
 | `rainbow-color-change-interval` | `10` | 彩虹灯换色间隔（tick） |
 | `wind-charge-toggle` | `true` | 风弹命中灯具时是否切换开关 |
+| `core-unlit-block-data` | 见 `decoration_lamp.yml` | 灯芯熄灭态映射：键为 Minecraft 物品 / 方块 ID（如 `minecraft:sea_lantern`，兼容枚举名），值为 BlockData 字符串（支持 `lit=false` 等方块状态）。整个节不存在时使用内置映射；节存在时严格按条目生效，删除某条目后该灯芯熄灭时不显示 |
 
 配置在启动时读取，修改后需重启或重载服务器生效。
 

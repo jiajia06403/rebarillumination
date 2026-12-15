@@ -39,7 +39,7 @@ Rebar Illumination is an addon for the Rebar framework that provides a rich colo
 | Standard light sources | Sea Lantern, Glowstone, Jack o'Lantern, Ochre Froglight, Pearlescent Froglight, Verdant Froglight, Shroomlight, Redstone Lamp, Copper Bulb (all oxidation and waxed variants supported) |
 | Other supported | Block of Redstone, Block of Lapis Lazuli, Block of Emerald, Crying Obsidian, Magma Block, Block of Amethyst, Sculk |
 
-Different cores have different unlit-state appearances, currently hardcoded. Faulty lamps always show a Block of Redstone. A lamp without a core is only an empty shell.
+Different cores have different unlit-state appearances, customizable via the `core-unlit-block-data` config option; the built-in mapping is used only when the whole section is absent. Faulty lamps always show a Block of Redstone. A lamp without a core is only an empty shell.
 
 ### 🎮 Usage
 
@@ -71,6 +71,7 @@ Plugin configuration files are located in `plugins/Rebar/settings/rebarilluminat
 | `right-click-fix-chance` | `0.05` | Chance an empty-hand right-click instantly fixes a faulty lamp (0–1) |
 | `rainbow-color-change-interval` | `10` | Rainbow lamp color change interval (ticks) |
 | `wind-charge-toggle` | `true` | Whether Wind Charges toggle lamps when hitting them |
+| `core-unlit-block-data` | See `decoration_lamp.yml` | Core unlit-state mapping: key is a Minecraft item / block ID (e.g. `minecraft:sea_lantern`, enum names also accepted), value is a BlockData string (supports states such as `lit=false`). If the whole section is absent the built-in mapping is used; if present, only listed entries apply and a removed core shows no core when unlit |
 
 Configuration is read at startup; restart or reload the server after changes.
 

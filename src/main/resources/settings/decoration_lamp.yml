@@ -5,3 +5,27 @@ max-fault-duration: 10
 right-click-fix-chance: 0.05
 rainbow-color-change-interval: 10
 wind-charge-toggle: true
+core-unlit-block-data:
+  'minecraft:sea_lantern': 'minecraft:netherite_block'
+  'minecraft:glowstone': 'minecraft:terracotta'
+  'minecraft:jack_o_lantern': 'minecraft:carved_pumpkin'
+  'minecraft:ochre_froglight': 'minecraft:honeycomb_block'
+  'minecraft:pearlescent_froglight': 'minecraft:calcite'
+  'minecraft:verdant_froglight': 'minecraft:moss_block'
+  'minecraft:redstone_block': 'minecraft:nether_wart_block'
+  'minecraft:lapis_block': 'minecraft:blue_terracotta'
+  'minecraft:emerald_block': 'minecraft:green_terracotta'
+  'minecraft:shroomlight': 'minecraft:brown_mushroom_block'
+  'minecraft:copper_bulb': 'minecraft:copper_bulb[lit=false]'
+  'minecraft:exposed_copper_bulb': 'minecraft:exposed_copper_bulb[lit=false]'
+  'minecraft:weathered_copper_bulb': 'minecraft:weathered_copper_bulb[lit=false]'
+  'minecraft:oxidized_copper_bulb': 'minecraft:oxidized_copper_bulb[lit=false]'
+  'minecraft:waxed_copper_bulb': 'minecraft:waxed_copper_bulb[lit=false]'
+  'minecraft:waxed_exposed_copper_bulb': 'minecraft:waxed_exposed_copper_bulb[lit=false]'
+  'minecraft:waxed_weathered_copper_bulb': 'minecraft:waxed_weathered_copper_bulb[lit=false]'
+  'minecraft:waxed_oxidized_copper_bulb': 'minecraft:waxed_oxidized_copper_bulb[lit=false]'
+  'minecraft:redstone_lamp': 'minecraft:redstone_lamp[lit=false]'
+  'minecraft:crying_obsidian': 'minecraft:obsidian'
+  'minecraft:magma_block': 'minecraft:netherrack'
+  'minecraft:amethyst_block': 'minecraft:tinted_glass'
+  'minecraft:sculk': 'minecraft:coal_block'

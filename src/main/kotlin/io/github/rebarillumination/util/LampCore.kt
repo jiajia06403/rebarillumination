@@ -1,5 +1,8 @@
 package io.github.rebarillumination.util
 
+import io.github.rebarillumination.LampConfig
+import io.github.rebarillumination.RebarIlluminationAddon
+import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.block.data.BlockData
 import org.bukkit.block.data.Lightable
@@ -21,7 +24,9 @@ import org.bukkit.block.data.Lightable
  * 明暗表达：
  *  - 灯芯实体是 `BlockDisplay`，可以直接带方块状态，所以红石灯 / 铜灯的熄灭态就是
  *    「同一方块 + `lit=false`」（[stateful]），外观与原版熄灭态完全一致；
- *  - 其余灯芯没有原版熄灭形态，取同色系哑光方块 / 原版配对方块 / 用户指定方块（见各枚举注释）。
+ *  - 其余灯芯没有原版熄灭形态，取同色系哑光方块 / 原版配对方块 / 用户指定方块（见各枚举注释）；
+ *  - 熄灭态可由配置文件 `decoration_lamp.yml` 的 `core-unlit-block-data` 逐项覆写
+ *    （键为 Minecraft 物品 / 方块 ID，值为 BlockData 字符串）；整个配置节不存在时回退到上述硬编码映射。
  *
  * 故障态不由灯芯决定，统一显示红石块（见 `AbstractLampBlock.lightBlockData`）。
  */
@@ -138,9 +143,17 @@ enum class LampCore(
     val litBlockData: BlockData?
         get() = litMaterial?.let { buildBlockData(it, if (stateful) true else null) }
 
-    /** 熄灭态方块数据：`stateful` 灯芯用同材质的 `lit=false`；[EMPTY] 返回 null。 */
+    /**
+     * 熄灭态方块数据：
+     *  - 配置节存在时严格取 [UNLIT_OVERRIDES]（未列出 / 解析失败返回 null，熄灭时灯芯不可见）；
+     *  - 配置节不存在时回退内置映射：`stateful` 灯芯同材质 `lit=false`，其余用 [unlitMaterial]。
+     * [EMPTY] 返回 null。
+     */
     val unlitBlockData: BlockData?
-        get() = unlitMaterial?.let { buildBlockData(it, if (stateful) false else null) }
+        get() {
+            UNLIT_OVERRIDES?.let { return it[this] }
+            return unlitMaterial?.let { buildBlockData(it, if (stateful) false else null) }
+        }
 
     companion object {
         /**
@@ -176,6 +189,46 @@ enum class LampCore(
         }
 
         fun fromMaterial(material: Material): LampCore? = BY_LIT_MATERIAL[material]
+
+        /**
+         * 配置覆写的熄灭态方块数据（`core-unlit-block-data`，键为物品 / 方块 ID 或枚举名）。
+         *
+         * null 表示整个配置节不存在 → 走枚举内置硬编码映射；
+         * 非 null 表示配置节存在（即使空表）→ 只有表中有效条目有熄灭态，
+         * 删除条目 / 未知灯芯 / 非法 BlockData 告警后跳过（对应灯芯熄灭时不可见）。
+         */
+        private val UNLIT_OVERRIDES: Map<LampCore, BlockData>? by lazy {
+            val configured = LampConfig.coreUnlitBlockData ?: return@lazy null
+            buildMap {
+                for ((coreKey, raw) in configured) {
+                    val core = resolveCoreKey(coreKey)
+                    if (core == null) {
+                        logWarning("未知的灯芯 ID '$coreKey'（decoration_lamp.yml -> core-unlit-block-data），已忽略")
+                        continue
+                    }
+                    if (core.isEmpty) continue
+                    try {
+                        put(core, Bukkit.createBlockData(raw))
+                    } catch (e: Exception) {
+                        logWarning(
+                            "灯芯 $coreKey 的熄灭态方块数据 '$raw' 无效，已忽略: ${e.message}"
+                        )
+                    }
+                }
+            }
+        }
+
+        /** 配置键解析：优先 Minecraft 物品 / 方块 ID（如 `minecraft:sea_lantern`），兼容 `LampCore` 枚举名。 */
+        private fun resolveCoreKey(key: String): LampCore? {
+            val material = runCatching { Material.matchMaterial(key) }.getOrNull()
+            if (material != null) fromMaterial(material)?.let { return it }
+            return fromNameOrNull(key)
+        }
+
+        /** 配置解析告警；极端情况下（插件尚未初始化）也不因日志本身抛异常。 */
+        private fun logWarning(message: String) {
+            runCatching { RebarIlluminationAddon.instance.logger.warning(message) }
+        }
 
         /**
          * 生成方块数据；[lit] 为 null 时不改状态，否则给所有可点亮的方块设置 `lit`。

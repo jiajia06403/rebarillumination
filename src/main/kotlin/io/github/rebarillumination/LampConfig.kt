@@ -50,4 +50,43 @@ object LampConfig {
     val windChargeToggle: Boolean by lazy {
         section().get("wind-charge-toggle", ConfigAdapter.BOOLEAN, true)
     }
+
+    /**
+     * 灯芯熄灭态映射（`core-unlit-block-data` 子节）。
+     *
+     * 键为灯芯对应的 Minecraft 物品 / 方块 ID（如 `minecraft:sea_lantern`，也兼容
+     * [io.github.rebarillumination.util.LampCore] 枚举名），值为 Bukkit BlockData 字符串
+     * （可带方块状态，如 `minecraft:redstone_lamp[lit=false]`）。
+     *
+     * 返回 null 表示整个子节不存在或配置文件无法读取，调用方使用内置硬编码映射；
+     * 返回非 null（含空表）表示子节存在，只有表中列出的灯芯拥有熄灭态，
+     * 删除条目 / 条目非法不再回退内置值。
+     */
+    val coreUnlitBlockData: Map<String, String>? by lazy {
+        val config = try {
+            section()
+        } catch (e: Exception) {
+            logWarning("读取配置 decoration_lamp.yml 失败，将使用内置灯芯熄灭态映射: ${e.message}")
+            return@lazy null
+        }
+        if (!runCatching { config.has("core-unlit-block-data") }.getOrDefault(false)) {
+            return@lazy null
+        }
+        try {
+            config.get(
+                "core-unlit-block-data",
+                ConfigAdapter.MAP.from(ConfigAdapter.STRING, ConfigAdapter.STRING),
+                emptyMap()
+            )
+        } catch (e: Exception) {
+            logWarning(
+                "读取配置 decoration_lamp.yml 的 core-unlit-block-data 失败，按空映射处理（熄灭时不显示灯芯）: ${e.message}"
+            )
+            emptyMap()
+        }
+    }
+
+    private fun logWarning(message: String) {
+        runCatching { RebarIlluminationAddon.instance.logger.warning(message) }
+    }
 }
