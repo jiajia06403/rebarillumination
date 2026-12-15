@@ -123,6 +123,7 @@ interface FaultyLamp {
 
     private fun enableFaultyMode(player: Player) {
         isFaulty = true
+        LampConfig.debugLog { "玩家 ${player.name} 用燧石触发故障 @ ${block.location}" }
         val displayLoc = getDisplayEntityLocation()
         player.playSound(displayLoc, Sound.BLOCK_REDSTONE_TORCH_BURNOUT, 1.0f, 0.8f)
         player.spawnParticle(
@@ -135,6 +136,7 @@ interface FaultyLamp {
 
     private fun disableFaultyMode(player: Player) {
         fault.clear()
+        LampConfig.debugLog { "玩家 ${player.name} 解除故障 @ ${block.location}" }
 
         val displayLoc = getDisplayEntityLocation()
         player.playSound(displayLoc, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.0f, 1.2f)
@@ -153,6 +155,7 @@ interface FaultyLamp {
         if (fault.isFaulting) {
             if (currentTick >= fault.endTick) {
                 fault.endTick = 0
+                LampConfig.debugLog { "随机故障到期恢复 @ ${block.location}" }
                 updateDisplayEntities()
             }
             return
@@ -161,6 +164,7 @@ interface FaultyLamp {
         if (Random.nextDouble() <= LampConfig.faultChance) {
             val duration = Random.nextInt(LampConfig.minFaultDuration, LampConfig.maxFaultDuration + 1)
             fault.endTick = currentTick + duration * LampConfig.lampFaultTickInterval.toLong()
+            LampConfig.debugLog { "触发随机故障 @ ${block.location}，持续 $duration 次检测" }
             updateDisplayEntities()
         }
     }

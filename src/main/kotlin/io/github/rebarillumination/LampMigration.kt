@@ -51,6 +51,7 @@ object LampMigration : Listener {
         val core = LampVariants.coreFromPdc(stack.persistentDataContainer) ?: LampCore.DEFAULT
         val migrated = LampVariants.variantStack(shape, color, core) ?: return null
         migrated.amount = stack.amount
+        LampConfig.debugLog { "迁移旧灯具物品 ${schema.key.asString()} -> ${shape.name}/${color.name}/$core" }
         return migrated
     }
 

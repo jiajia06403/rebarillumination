@@ -16,6 +16,23 @@ object LampConfig {
 
     private fun section(): ConfigSection = ConfigSection.fromSettings(LampKeys.CONFIG_KEY)
 
+    /**
+     * 调试模式开关（decoration_lamp.yml -> `debug`）。默认 false。
+     *
+     * Rebar 自身没有全局调试日志开关（仅提供 `/rb debug` 调试物品），故由本插件自行控制。
+     * 开启后 [debugLog] 才会输出 `[DEBUG]` 前缀日志；关闭时热路径只做一次布尔判断，
+     * 不构造消息字符串。
+     */
+    val debug: Boolean by lazy {
+        runCatching { section().get("debug", ConfigAdapter.BOOLEAN, false) }.getOrDefault(false)
+    }
+
+    /** 仅在 [debug] 开启时输出调试日志。 */
+    inline fun debugLog(message: () -> String) {
+        if (!debug) return
+        runCatching { RebarIlluminationAddon.instance.logger.info("[DEBUG] ${message()}") }
+    }
+
     /** 故障检测的 tick 间隔（同时作为灯方块的统一 tick 间隔）。越小越灵敏、开销越大。默认 2。 */
     val lampFaultTickInterval: Int by lazy {
         section().get("lamp-fault-tick-interval", ConfigAdapter.INTEGER, 2).coerceAtLeast(1)

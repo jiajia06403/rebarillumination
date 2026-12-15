@@ -66,6 +66,8 @@ object LampRecipeListener : Listener {
         val (color, core) = LampVariants.variantOf(lamp) ?: return
         val shape = shapeOf(lamp) ?: return
 
+        LampConfig.debugLog { "配方预览 ${rawKey.asString()}：${shape.name}/$color/$core" }
+
         // 同属性等于「无变化」时把结果置空，避免玩家白白消耗原料（改色前的实现靠「排除同色原料」达到同样效果）。
         val newResult: ItemStack? = when {
             rawKey.key.startsWith(RECOLOR_PREFIX) -> {
@@ -118,6 +120,7 @@ object LampRecipeListener : Listener {
 
         // 旧灯芯以方块物品形式返还；与原版水桶一致，合成后直接进背包，放不下则掉在脚下。
         val returned = ItemStack(material)
+        LampConfig.debugLog { "玩家 ${player.name} 合成 ${rawKey.asString()}，返还旧灯芯 $material" }
         val leftovers = player.inventory.addItem(returned)
         leftovers.values.forEach { over -> player.world.dropItem(player.location, over) }
     }

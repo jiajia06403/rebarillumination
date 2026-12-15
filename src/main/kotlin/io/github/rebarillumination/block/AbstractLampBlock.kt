@@ -388,6 +388,9 @@ abstract class AbstractLampBlock(
         if (lampCore.isEmpty) return
         val previousLit = isLit
         isLit = !isLit
+        LampConfig.debugLog {
+            "切换开关 ${key.asString()} @ ${block.location}：$previousLit -> $isLit（来源=${player?.name ?: "非玩家"}）"
+        }
         updateDisplayEntities()
 
         val sound = if (previousLit) Sound.BLOCK_STONE_BUTTON_CLICK_OFF else Sound.BLOCK_STONE_BUTTON_CLICK_ON
@@ -429,6 +432,7 @@ abstract class AbstractLampBlock(
     /** 换芯主体：改字段 → 刷新展示 → 非创造扣手持 / 返还旧芯（空芯不返还）→ 音效。 */
     private fun swapCore(target: LampCore, player: Player) {
         val oldCore = lampCore
+        LampConfig.debugLog { "玩家 ${player.name} 换灯芯 @ ${block.location}：$oldCore -> $target" }
         lampCore = target
         updateDisplayEntities()
 
