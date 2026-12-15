@@ -40,6 +40,5 @@ class RebarIlluminationAddon : JavaPlugin(), RebarAddon {
         RebarIlluminationRecipes.initialize()
         RebarIlluminationResearch.initialize()
         RebarIlluminationGuide.initialize()
-        LampConfig.debugLog { "调试模式已启用（decoration_lamp.yml -> debug: true）" }
     }
 }

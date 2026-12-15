@@ -155,7 +155,6 @@ interface FaultyLamp {
         if (fault.isFaulting) {
             if (currentTick >= fault.endTick) {
                 fault.endTick = 0
-                LampConfig.debugLog { "随机故障到期恢复 @ ${block.location}" }
                 updateDisplayEntities()
             }
             return
@@ -164,7 +163,6 @@ interface FaultyLamp {
         if (Random.nextDouble() <= LampConfig.faultChance) {
             val duration = Random.nextInt(LampConfig.minFaultDuration, LampConfig.maxFaultDuration + 1)
             fault.endTick = currentTick + duration * LampConfig.lampFaultTickInterval.toLong()
-            LampConfig.debugLog { "触发随机故障 @ ${block.location}，持续 $duration 次检测" }
             updateDisplayEntities()
         }
     }

@@ -57,11 +57,6 @@ object LampProjectileListener : Listener {
         BlockStorage.get(block) as? AbstractLampBlock
 
     private fun toggleIfAllowed(lamp: AbstractLampBlock) {
-        if (lamp.isFaulty) {
-            LampConfig.debugLog { "风弹命中故障灯 ${lamp.key.asString()} @ ${lamp.block.location}，忽略切换" }
-            return
-        }
-        lamp.toggleLight()
-        LampConfig.debugLog { "风弹命中 ${lamp.key.asString()} @ ${lamp.block.location}，切换开关" }
+        if (!lamp.isFaulty) lamp.toggleLight()
     }
 }
