@@ -51,8 +51,7 @@ class SphereLampBlock(
         spawnLightDisplay()
     }
 
+    /** 球体无长轴差异，按 [facing] 旋转灯芯即可让正面朝外。 */
     override fun createLightTransform(): TransformBuilder =
-        TransformBuilder()
-            .lookAlong(facing)
-            .scale(0.3f)
+        coreOrientation(facing).scale(0.3f)
 }

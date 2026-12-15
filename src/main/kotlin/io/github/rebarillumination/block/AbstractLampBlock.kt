@@ -105,8 +105,26 @@ abstract class AbstractLampBlock(
     var lampCore: LampCore = LampCore.DEFAULT
 
     override var facing: BlockFace = context.facingVertical
+
+    /**
+     * 放置时的水平朝向（NORTH / SOUTH / EAST / WEST）。
+     *
+     * [facing] 为 UP / DOWN 时（例如方块灯放在地面 / 天花板）无法表达绕竖直轴的朝向，
+     * 灯芯改按本字段定向（见 [coreFront]）。老存档缺失时回退为水平 [facing] 或 NORTH。
+     */
+    var horizontalFacing: BlockFace = context.facing
+
     override var isRainbow: Boolean = false
     override var disableBlockTextureEntity: Boolean = false
+
+    /**
+     * 灯芯正面应朝向的方向：水平 [facing] 优先；竖直朝向（UP / DOWN）时用 [horizontalFacing]。
+     *
+     * 适用于不依赖灯体长轴的形状（方块灯、条状灯）；贴片 / 球形 / 柱状灯的几何本身沿
+     * [facing] 摆放，灯芯朝向直接用 [facing]（见各子类 [createLightTransform]）。
+     */
+    protected val coreFront: BlockFace
+        get() = if (facing.modY == 0) facing else horizontalFacing
 
     /**
      * 是否是无颜色后缀的合并方块 key。
@@ -159,6 +177,11 @@ abstract class AbstractLampBlock(
         isLit = pdc.get(LampKeys.IS_LIT, PersistentDataType.BOOLEAN) ?: true
         facing = pdc.get(LampKeys.FACING, PersistentDataType.STRING)
             ?.let { runCatching { BlockFace.valueOf(it) }.getOrNull() } ?: BlockFace.UP
+        horizontalFacing = pdc.get(LampKeys.HORIZONTAL_FACING, PersistentDataType.STRING)
+            ?.let { runCatching { BlockFace.valueOf(it) }.getOrNull() }
+            ?.takeIf { it.modY == 0 }
+            ?: facing.takeIf { it.modY == 0 }
+            ?: BlockFace.NORTH
         readPersistentData(pdc)
         fault.load(
             pdc.get(LampKeys.IS_FAULTY, PersistentDataType.BOOLEAN) ?: false,
@@ -175,6 +198,7 @@ abstract class AbstractLampBlock(
         pdc.set(LampKeys.LAMP_CORE, PersistentDataType.STRING, lampCore.name)
         pdc.set(LampKeys.IS_LIT, PersistentDataType.BOOLEAN, isLit)
         pdc.set(LampKeys.FACING, PersistentDataType.STRING, facing.name)
+        pdc.set(LampKeys.HORIZONTAL_FACING, PersistentDataType.STRING, horizontalFacing.name)
         writePersistentData(pdc)
         pdc.set(LampKeys.IS_FAULTY, PersistentDataType.BOOLEAN, fault.active)
         pdc.set(LampKeys.FAULTY_END_TICK, PersistentDataType.LONG, fault.endTick)
@@ -241,6 +265,19 @@ abstract class AbstractLampBlock(
 
     /** 由子类实现：灯芯 [BlockDisplay] 的几何变换（尺寸 / 朝向，不含中心化平移）。 */
     protected abstract fun createLightTransform(): TransformBuilder
+
+    /**
+     * 灯芯变换的统一起点：让灯芯（方块模型）的正面朝向 [direction]。
+     *
+     * `lookAlong(direction)` 把局部 +Z 对准 [direction]；而原版方块模型的正面（如南瓜灯 /
+     * 雕刻南瓜的鬼脸）默认在局部 -Z（`facing=north`），故再绕局部 Y 转 180°，使模型正面
+     * 落到局部 +Z 上。之后各形状只需按自身几何继续 `scale`：局部 Z 即灯芯正面 / 厚度轴，
+     * 局部 Y 保持世界竖直方向（水平朝向时），这样所有灯芯（含南瓜灯芯）都随灯的方向旋转。
+     */
+    protected fun coreOrientation(direction: BlockFace): TransformBuilder =
+        TransformBuilder()
+            .lookAlong(direction)
+            .rotate(0.0, Math.PI, 0.0)
 
     // ---- 展示实体 ----
     /**

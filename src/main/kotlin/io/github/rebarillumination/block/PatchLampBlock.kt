@@ -52,8 +52,7 @@ class PatchLampBlock(
         spawnLightDisplay()
     }
 
+    /** 贴片灯芯薄片：局部 Z 为厚度轴并对准 [facing]，正面随灯朝向朝外。 */
     override fun createLightTransform(): TransformBuilder =
-        TransformBuilder()
-            .lookAlong(facing)
-            .scale(0.3f, 0.3f, 0.1f)
+        coreOrientation(facing).scale(0.3f, 0.3f, 0.1f)
 }

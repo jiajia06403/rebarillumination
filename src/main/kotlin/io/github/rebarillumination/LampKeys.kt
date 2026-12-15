@@ -131,8 +131,14 @@ object LampKeys {
     /** 灯的朝向（竖直方向）。 */
     val FACING: NamespacedKey by lazy { key("facing") }
 
-    /** 条状灯的水平朝向（仅竖直放置时使用）。 */
-    val BAR_HORIZONTAL_FACING: NamespacedKey by lazy { key("lamp_facing") }
+    /**
+     * 灯具放置时的水平朝向（仅 NORTH / EAST / SOUTH / WEST）。
+     *
+     * 竖直朝向（[FACING] 为 UP / DOWN）时，[FACING] 无法区分绕竖直轴的朝向，
+     * 灯芯（尤其方块灯、条状灯）改用本键决定正面朝向。
+     * 旧存档只有条状灯写过本键（旧代码名 `BAR_HORIZONTAL_FACING`，键名不变）。
+     */
+    val HORIZONTAL_FACING: NamespacedKey by lazy { key("lamp_facing") }
 
     /** 灯是否处于（手动触发的）故障模式。 */
     val IS_FAULTY: NamespacedKey by lazy { key("is_faulty") }

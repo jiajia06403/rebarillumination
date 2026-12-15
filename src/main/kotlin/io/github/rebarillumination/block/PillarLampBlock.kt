@@ -32,55 +32,21 @@ class PillarLampBlock(
     }
 
     override fun spawnDisplayEntities() {
+        // 长轴统一放到局部 Z（对准 facing），与灯芯同一朝向约定。
         addEntity(ENTITY_SHELL, ItemDisplayBuilder()
             .itemStack(ItemStack(lampColor.stainedGlassMaterial))
-            .transformation(createTransforms().first.buildForItemDisplay())
+            .transformation(
+                TransformBuilder()
+                    .lookAlong(facing)
+                    .scale(0.301f, 0.301f, shellLength.toFloat())
+                    .buildForItemDisplay()
+            )
             .build(getDisplayEntityLocation()))
 
         spawnLightDisplay()
     }
 
-    /** 灯芯与外壳同向，只是更细更短。 */
-    override fun createLightTransform(): TransformBuilder = createTransforms().second
-
-    /**
-     * 外壳 / 灯芯的几何变换（未 build）。
-     *
-     * 两者只差比例，共用同一套朝向推导，避免朝向逻辑写两遍而漂移。
-     */
-    private fun createTransforms(): Pair<TransformBuilder, TransformBuilder> {
-        val shellTransform = TransformBuilder()
-        val lightTransform = TransformBuilder()
-
-        // 根据朝向把柱体长轴旋转到目标方向，长轴始终在 Y 方向（默认竖直）。
-        when (facing) {
-            BlockFace.NORTH -> {
-                shellTransform.rotate(Math.PI / 2, 0.0, 0.0)
-                lightTransform.rotate(Math.PI / 2, 0.0, 0.0)
-            }
-            BlockFace.SOUTH -> {
-                shellTransform.rotate(-Math.PI / 2, 0.0, 0.0)
-                lightTransform.rotate(-Math.PI / 2, 0.0, 0.0)
-            }
-            BlockFace.EAST -> {
-                shellTransform.rotate(0.0, 0.0, -Math.PI / 2)
-                lightTransform.rotate(0.0, 0.0, -Math.PI / 2)
-            }
-            BlockFace.WEST -> {
-                shellTransform.rotate(0.0, 0.0, Math.PI / 2)
-                lightTransform.rotate(0.0, 0.0, Math.PI / 2)
-            }
-            BlockFace.DOWN -> {
-                shellTransform.rotate(Math.PI, 0.0, 0.0)
-                lightTransform.rotate(Math.PI, 0.0, 0.0)
-            }
-            else -> { /* UP：无需旋转 */ }
-        }
-
-        val length = shellLength.toFloat()
-        shellTransform.scale(0.301f, length, 0.301f)
-        lightTransform.scale(0.2f, 0.6f, 0.2f)
-
-        return Pair(shellTransform, lightTransform)
-    }
+    /** 灯芯与外壳同向：局部 Z 为长轴并对准 [facing] 轴，模型正面朝 [facing]，只是更细更短。 */
+    override fun createLightTransform(): TransformBuilder =
+        coreOrientation(facing).scale(0.2f, 0.2f, 0.6f)
 }

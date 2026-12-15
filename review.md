@@ -42,7 +42,7 @@
   - 候选造型：
     - 吊灯 CHANDELIER：非直用玻璃，`ItemDisplay` 外壳 + 灯芯 `BlockDisplay`，顶部悬挂；
       需评估是否超出单格（`STRUCTURE_VOID` 无碰撞）及命中盒。
-    - 霓虹灯管 NEON_TUBE：细长条，水平朝向可参考 `BAR_HORIZONTAL_FACING`。
+    - 霓虹灯管 NEON_TUBE：细长条，水平朝向可参考 `HORIZONTAL_FACING`。
   - 配方影响：每新增 1 形状约 +60 条（单图案）/+78 条（双图案）配方，与 A2 联动；
     新增后需复测配方书 T1–T3、T6 分组展示。
   - 待定：形状清单；无资源包时是否允许回退原版材质外观；碰撞 / 命中盒要求。

@@ -41,9 +41,13 @@ class LampBlock(
         spawnLightDisplay()
     }
 
-    /** 方块灯的灯芯几乎填满整个方块，缩小 0.1% 仅为避开与方块本体的 z-fighting。 */
+    /**
+     * 方块灯的灯芯几乎填满整个方块，缩小 0.1% 仅为避开与方块本体的 z-fighting。
+     * 方块灯没有沿 [facing] 的长轴，故按 [coreFront]（竖直放置时取水平朝向参数）旋转灯芯，
+     * 让南瓜灯等有正面的灯芯始终朝外。
+     */
     override fun createLightTransform(): TransformBuilder =
-        TransformBuilder().scale(0.999f)
+        coreOrientation(coreFront).scale(0.999f)
 
     override fun updateRainbowDisplay(color: LampColor) {
         block.type = color.stainedGlassMaterial
