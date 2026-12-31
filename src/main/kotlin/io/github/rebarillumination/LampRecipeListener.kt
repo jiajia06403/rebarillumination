@@ -33,9 +33,6 @@ object LampRecipeListener : Listener {
 
     private const val NS = "rebarillumination"
 
-    /** Rebar 为每条配方自动注册的 dummy 配方前缀。 */
-    private const val DUMMY_PREFIX = "internal_dummy_"
-
     /** 改色 / 洗白配方前缀（`recolor_<形状>_<颜色>` / `wash_<形状>`）。 */
     private const val RECOLOR_PREFIX = "recolor_"
     private const val WASH_PREFIX = "wash_"
@@ -56,7 +53,7 @@ object LampRecipeListener : Listener {
      */
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onPrepareCraft(event: PrepareItemCraftEvent) {
-        val rawKey = normalizeKey(event.recipe as? Keyed) ?: return
+        val rawKey = (event.recipe as? Keyed)?.key ?: return
         if (rawKey.namespace != NS) return
 
         val inventory = event.inventory
@@ -99,14 +96,14 @@ object LampRecipeListener : Listener {
      */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onCraftPre(event: CraftItemEvent) {
-        val rawKey = normalizeKey(event.recipe as? Keyed) ?: return
+        val rawKey = (event.recipe as? Keyed)?.key ?: return
         if (rawKey.namespace != NS || !isCoreRecipe(rawKey.key)) return
         if (event.isShiftClick) event.isCancelled = true
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onCraft(event: CraftItemEvent) {
-        val rawKey = normalizeKey(event.recipe as? Keyed) ?: return
+        val rawKey = (event.recipe as? Keyed)?.key ?: return
         if (rawKey.namespace != NS || !isCoreRecipe(rawKey.key)) return
 
         val player = event.whoClicked as? Player ?: return
@@ -126,27 +123,13 @@ object LampRecipeListener : Listener {
     private fun isCoreRecipe(key: String): Boolean =
         key.startsWith(RECORE_PREFIX) || key.startsWith(UNCORE_PREFIX)
 
-    /**
-     * 归一化配方 key。
-     *
-     * Rebar 为每条配方额外注册一个 `internal_dummy_<key>` 的 dummy 配方（MaterialChoice 宽匹配），
-     * 原版先匹配到 dummy，再由 Rebar 校正；`PrepareItemCraftEvent.recipe` 多数情况下是 dummy。
-     * 去掉前缀后才是我们注册的 `recolor_*` / `wash_*` / `recore_*` / `uncore_*`。
-     */
-    private fun normalizeKey(keyed: Keyed?): NamespacedKey? {
-        val key = keyed?.key ?: return null
-        val raw = key.key.removePrefix(DUMMY_PREFIX)
-        return if (raw == key.key) key else NamespacedKey(key.namespace, raw)
-    }
-
     private fun shapeOf(stack: ItemStack): LampShape? =
         RebarItemSchema.fromStack(stack)?.key?.let { mergedKeyToShape[it] }
 
     /**
      * 从 `recolor_<任何形状>_<color>` 解析目标颜色。
      *
-     * 不依赖输入灯的形状：dummy 配方按材质匹配，`event.recipe` 可能是另一形状的同目标配方，
-     * 故按「最长颜色名后缀」匹配（如 `light_blue` 优先于 `blue`）。
+     * 按「最长颜色名后缀」匹配（如 `light_blue` 优先于 `blue`），不依赖形状与输入灯一致。
      */
     private fun parseColor(recipeKey: String): LampColor? =
         LampColor.entries
