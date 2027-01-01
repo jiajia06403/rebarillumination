@@ -505,6 +505,8 @@ abstract class AbstractLampBlock(
     }
 
     override fun getDropItem(context: BlockBreakContext): ItemStack? {
+        // Rebar 0.49 起本方法无条件调用，创造模式破坏 / 烧毁等 normallyDrops=false 的情况需自行拦截。
+        if (!context.normallyDrops) return null
         // defaultItem 是白色模板，必须按当前颜色 / 灯芯现场重建，否则破坏后统一掉白色默认灯芯。
         LampVariants.variantStack(shape, lampColor, lampCore)?.let { return it }
         defaultItem?.let { return it.createNewItemStack() }
@@ -515,9 +517,9 @@ abstract class AbstractLampBlock(
         return ItemStack(fallbackDropMaterial)
     }
 
-    override fun getPickItem(player: Player): ItemStack? {
+    override fun getPickItem(player: Player, includeData: Boolean): ItemStack? {
         // 创造 / 中键拾取同样要带颜色与灯芯，避免拿到不变的白色模板。
-        return LampVariants.variantStack(shape, lampColor, lampCore) ?: super.getPickItem(player)
+        return LampVariants.variantStack(shape, lampColor, lampCore) ?: super.getPickItem(player, includeData)
     }
 
     override fun tick() {
